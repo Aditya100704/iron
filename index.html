@@ -417,9 +417,16 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
 .dc.done .dbox::after{content:'\2713';color:#06140d;font-weight:900;font-size:13px;line-height:1}
 .dc .dcx{flex:1;min-width:0;background:none;border:0;border-radius:0;min-height:0;font-size:16px;line-height:1.4;padding:6px 0;resize:none;overflow:hidden;display:block}
 .dc.done .dcx{color:var(--muted);text-decoration:line-through}
-.docbar{position:fixed;right:var(--pad);bottom:calc(16px + var(--safe-b));z-index:5;display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
+.dc .dbul{flex:0 0 22px;height:22px;margin-top:6px;display:grid;place-items:center}
+.dc .dbul::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.docbar{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px var(--pad) calc(10px + var(--safe-b));background:linear-gradient(rgba(11,13,16,0),var(--bg) 35%)}
+.doctools{display:flex;gap:2px;background:var(--surface);border:1px solid var(--line2);border-radius:999px;padding:3px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.dtool{min-width:38px;height:36px;border-radius:999px;font-weight:700;font-size:15px;padding:0 8px;color:var(--text)}
+.dtool.sm{font-size:12px}
+.dtool:active{background:var(--raised);color:var(--gold)}
+.dc .dbul.h::after{background:none;border:1.5px solid var(--gold);width:6px;height:6px}
 .page .bar .act.del{background:none;color:var(--red);border:1px solid #4a2326}
-.chkbtn{display:inline-flex;align-items:center;gap:9px;padding:11px 18px;border-radius:999px;background:linear-gradient(135deg,#F7D27A,var(--gold) 55%,#DFA92F);color:var(--gold-ink);font-weight:800;letter-spacing:.01em;box-shadow:0 8px 22px rgba(242,193,78,.28)}
+.chkbtn{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;white-space:nowrap;border-radius:999px;background:linear-gradient(135deg,#F7D27A,var(--gold) 55%,#DFA92F);color:var(--gold-ink);font-weight:800;letter-spacing:.01em;box-shadow:0 8px 22px rgba(242,193,78,.28)}
 .chkbtn .bx{display:grid;place-items:center;width:18px;height:18px;border-radius:5px;border:2px solid var(--gold-ink);font-size:11px;font-weight:900;line-height:1}
 .chkbtn.on{background:var(--raised);color:var(--gold);box-shadow:none;outline:1px solid var(--gold)}
 .chkbtn.on .bx{border-color:var(--gold)}
@@ -1293,11 +1300,14 @@ function pageSpeak(B,T,A){ if(T) T.textContent='Read aloud'; if(A){ A.textConten
     const text=spkStrip(ta.value).trim(); if(!text){ toast('Nothing to read'); return; } spkStop(); SPK.chunks=spkChunks(text); spkPlayFrom(0); };
   $('#spkStopB').onclick=spkStop; spkPaint(); }
 /* v9.4: "For later": tasks and notes that matter but not now. Out of the open count and the main list; ticked or sent back from here */
-/* ================= DOCS (v10.2, his ask 2026-12-01) =================
-   ⋯ → Docs. Each doc = a title + blocks: text ('p') and checklist items ('c'). The Checklist button turns the current line into a checkbox
-   (or a checkbox back into text). In a checklist, Enter = next checkbox, Enter on an empty one = back to text; Backspace at the start of
-   an item = back to text. Stored in settings key 'docs' (per-doc newest-wins merge, deletes kept as tombstones), never in 'tasks'. */
+/* ================= DOCS (v10.2-10.4, his asks 2026-12-01) =================
+   ⋯ → Docs. Each doc = a title + blocks {t:'p' text | 'c' checkbox | 'b' bullet, x, d done, i indent 0-5, s size -1 small / 0 normal / 1 large / 2 heading}.
+   Checklist button: current line(s) → checkboxes (bullet → checkbox, checkbox → text). Typing "- " starts a bullet list, "[] " a checklist.
+   In a list: Enter = next item, Enter on an empty item = outdent, then back to text; Backspace at the start = outdent, then text.
+   Tab / Shift+Tab (or the ⇥ ⇤ buttons) indent like Google Docs. Aa cycles the size of the current or selected lines; A− / A+ zoom the whole doc (per device).
+   Stored in settings key 'docs' (per-doc newest-wins merge, deletes kept as tombstones), never in 'tasks'. */
 let DOC_FLUSH=null;
+const DOC_SIZES={'-1':14,'0':16,'1':20,'2':26}, DOC_SIZE_NAME={'-1':'Small','0':'Normal','1':'Large','2':'Heading'}, DOC_SCALES=[0.85,1,1.15,1.3,1.5,1.75];
 function docsList(all){ return (state.docs.items||[]).filter(d=>all || !d.deleted); }
 function docById(id){ return (state.docs.items||[]).find(d=>d.id===id); }
 function docsSig(D){ return JSON.stringify(((D&&D.items)||[]).filter(d=>!d.fresh).map(d=>[d.id,d.updated||0]).sort((a,b)=>a[0]<b[0]?-1:1)); }
@@ -1309,7 +1319,7 @@ function pageDocs(B,T,A){
   T.textContent='Docs'; B.dataset.view='docs'; A.textContent='+ New'; A.className='act';
   A.onclick=()=>{ const now=Date.now(); const d={id:uid(), title:'', blocks:[{t:'p',x:''}], created:now, updated:now, fresh:true}; state.docs.items.push(d); LS.set('docs',state.docs); openPage('doc', d.id); };
   const ds=docsList().filter(d=>!d.fresh).sort((a,b)=>(b.updated||0)-(a.updated||0));
-  B.innerHTML=`<div class="empty" style="text-align:left;padding:0 0 12px">One doc per thing: notes, plans, packing lists. Tap ☑ Checklist inside a doc to start ticking.</div>`+(ds.map(d=>{ const cs=(d.blocks||[]).filter(b=>b.t==='c'); const done=cs.filter(b=>b.d).length; const body=(d.blocks||[]).map(b=>(b.t==='c'?(b.d?'☑ ':'☐ '):'')+(b.x||'')).join('\n').trim();
+  B.innerHTML=`<div class="empty" style="text-align:left;padding:0 0 12px">One doc per thing: notes, plans, packing lists. Inside a doc: ☑ Checklist, type "- " for a list, Tab to indent.</div>`+(ds.map(d=>{ const cs=(d.blocks||[]).filter(b=>b.t==='c'); const done=cs.filter(b=>b.d).length; const body=(d.blocks||[]).map(b=>'  '.repeat(b.i||0)+(b.t==='c'?(b.d?'☑ ':'☐ '):b.t==='b'?'• ':'')+(b.x||'')).join('\n').trim();
     return `<div class="dcard" data-doc="${d.id}"><div class="tt">${esc(d.title||(docText(d).split('\n')[0])||'Untitled')}</div>${body?`<div class="pv">${esc(body.slice(0,220))}</div>`:''}<div class="meta"><span>${new Date(d.updated||d.created).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span>${cs.length?`<span class="prog">${done}/${cs.length} done</span>`:''}</div></div>`; }).join('')||'<div class="empty">No docs yet. Tap + New.</div>');
   $$('#pageBody [data-doc]').forEach(el=>el.onclick=()=>openPage('doc', el.dataset.doc));
 }
@@ -1317,56 +1327,90 @@ function pageDoc(B,T,A,id){
   const d=docById(id); if(!d || d.deleted){ pageDocs(B,T,A); return; }
   T.textContent='Doc'; B.dataset.view='doc'; A.textContent='Delete'; A.className='act del';
   B.innerHTML=`<div class="doc"><input class="doctitle" id="docTitle" placeholder="Title" autocomplete="off" value="${esc(d.title||'')}"><div class="docblocks" id="docBlocks"></div>
-    <div class="docbar"><button class="chkbtn" id="docChk" type="button"><span class="bx">✓</span><span id="docChkT">Checklist</span></button><span class="docsaved" id="docSaved"></span></div><input id="docKeep" aria-hidden="true" tabindex="-1" autocomplete="off"></div>`;
+    <div class="docbar"><div class="doctools"><button class="dtool" id="docOut" type="button" aria-label="Outdent">⇤</button><button class="dtool" id="docIn" type="button" aria-label="Indent">⇥</button><button class="dtool" id="docSize" type="button" aria-label="Text size">Aa</button><button class="dtool sm" id="docZm" type="button" aria-label="Smaller text">A−</button><button class="dtool" id="docZp" type="button" aria-label="Bigger text">A+</button></div><button class="chkbtn" id="docChk" type="button"><span class="bx">✓</span><span id="docChkT">Checklist</span></button></div><input id="docKeep" aria-hidden="true" tabindex="-1" autocomplete="off"></div>`;
   const box=$('#docBlocks'); let timer=null, lastB=null;
-  const read=()=>[...box.children].map(el=>el.classList.contains('dc')?{t:'c', x:el.querySelector('.dcx').value, d:el.classList.contains('done')}:{t:'p', x:el.value});
+  const clampI=n=>Math.max(0,Math.min(5,n||0));
+  const read=()=>[...box.children].map(el=>{ const isI=el.classList.contains('dc'); const o={t:isI?(el.dataset.t||'c'):'p', x:isI?el.querySelector('.dcx').value:el.value}; if(isI && el.classList.contains('done')) o.d=true; const i=+el.dataset.i||0, s=+el.dataset.s||0; if(i) o.i=i; if(s) o.s=s; return o; });
   const commit=()=>{ clearTimeout(timer); timer=null; const doc=docById(id); if(!doc || doc.deleted || !box.isConnected) return; const blocks=read(), title=$('#docTitle').value.trim();
     const empty=!title && blocks.every(b=>!(b.x||'').trim());
     if(empty && doc.fresh){ state.docs.items=state.docs.items.filter(x=>x.id!==id); LS.set('docs',state.docs); return; }
     if(!doc.fresh && JSON.stringify(blocks)===JSON.stringify(doc.blocks) && title===(doc.title||'')) return;
-    Object.assign(doc,{title, blocks, updated:Date.now()}); delete doc.fresh; docsSave(); const sv=$('#docSaved'); if(sv) sv.textContent='saved'; };
-  const later=()=>{ clearTimeout(timer); const sv=$('#docSaved'); if(sv) sv.textContent=''; timer=setTimeout(commit, 700); };
+    Object.assign(doc,{title, blocks, updated:Date.now()}); delete doc.fresh; docsSave(); };
+  const later=()=>{ clearTimeout(timer); timer=setTimeout(commit, 700); };
   DOC_FLUSH=commit;
   const fit=ta=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
   const caretTo=(el,pos)=>{ el.focus(); try{ const p=pos==null?el.value.length:Math.min(pos, el.value.length); el.setSelectionRange(p,p); }catch(e){} };
-  const chkLabel=()=>{ const inC=!!(lastB && lastB.classList && lastB.classList.contains('dcx') && box.contains(lastB)); $('#docChk').classList.toggle('on', inC); $('#docChkT').textContent=inC?'Text':'Checklist'; };
-  // paint: rebuild from a model (adjacent text blocks merge), then put the caret in block fi at offset fo.
-  // Focus parks on #docKeep first so the phone keyboard never drops while the old inputs are replaced.
+  const rowOf=el=>el && (el.closest('.dc')||el);
+  const chkLabel=()=>{ const r=lastB && box.contains(lastB) ? rowOf(lastB) : null; const inC=!!(r && r.classList.contains('dc') && (r.dataset.t||'c')==='c'); $('#docChk').classList.toggle('on', inC); $('#docChkT').textContent=inC?'Text':'Checklist'; };
+  // paint: rebuild from a model (adjacent text blocks with the same indent + size merge), then put the caret in block fi at offset fo.
+  // Focus parks on #docKeep first so the phone keyboard never drops while the old fields are replaced.
   const paint=(M, fi, fo)=>{ const keep=$('#docKeep'); if(document.activeElement && box.contains(document.activeElement)) keep.focus();
+    const sc=DOC_SCALES.includes(LS.get('docScale',1))?LS.get('docScale',1):1;
     const N=[]; let nfi=null, nfo=0; const fo0=(fi!=null && fo==null && M[fi])?M[fi].x.length:(fo||0);
-    M.forEach((b,j)=>{ const last=N[N.length-1];
-      if(b.t==='p' && last && last.t==='p'){ if(j===fi){ nfi=N.length-1; nfo=last.x.length+1+fo0; } last.x=last.x+'\n'+(b.x||''); }
-      else { N.push({t:b.t, x:b.x||'', d:!!b.d}); if(j===fi){ nfi=N.length-1; nfo=fo0; } } });
-    if(!N.length){ N.push({t:'p',x:''}); }
-    box.innerHTML=N.map((b,i)=>b.t==='c'?`<div class="dc ${b.d?'done':''}"><button class="dbox" type="button" aria-label="tick"></button><textarea class="dcx" rows="1" autocomplete="off">${esc(b.x)}</textarea></div>`:`<textarea class="dp" rows="1" placeholder="${N.length===1?'Start writing…':''}">${esc(b.x)}</textarea>`).join('');
+    M.forEach((b,j)=>{ const last=N[N.length-1]; const bi=clampI(b.i), bs=b.s||0;
+      if(b.t==='p' && last && last.t==='p' && last.i===bi && last.s===bs){ if(j===fi){ nfi=N.length-1; nfo=last.x.length+1+fo0; } last.x=last.x+'\n'+(b.x||''); }
+      else { N.push({t:b.t||'p', x:b.x||'', d:!!b.d, i:bi, s:bs}); if(j===fi){ nfi=N.length-1; nfo=fo0; } } });
+    if(!N.length) N.push({t:'p',x:'',d:false,i:0,s:0});
+    box.innerHTML=N.map(b=>{ const fs=DOC_SIZES[b.s]*sc, ind=b.i*26, st=`font-size:${fs}px;${b.s===2?'font-weight:800;':''}`, da=`data-i="${b.i}" data-s="${b.s}"`;
+      if(b.t==='p') return `<textarea class="dp" rows="1" ${da} style="${st}margin-left:${ind}px;width:calc(100% - ${ind}px)" placeholder="${N.length===1?'Start writing…':''}">${esc(b.x)}</textarea>`;
+      const mt=Math.max(2,Math.round((fs*1.4+12-22)/2));
+      return `<div class="dc ${b.t==='c'&&b.d?'done':''}" data-t="${b.t}" ${da} style="margin-left:${ind}px">${b.t==='b'?`<span class="dbul ${b.i%2?'h':''}" style="margin-top:${mt}px"></span>`:`<button class="dbox" type="button" aria-label="tick" style="margin-top:${mt}px"></button>`}<textarea class="dcx" rows="1" style="${st}">${esc(b.x)}</textarea></div>`; }).join('');
     [...box.querySelectorAll('textarea')].forEach(fit); bind();
     if(nfi!=null){ const el=box.children[nfi]; const inp=el.classList.contains('dc')?el.querySelector('.dcx'):el; lastB=inp; caretTo(inp, nfo); }
     chkLabel(); };
-  const idxOf=el=>[...box.children].indexOf(el.closest('.dc')||el);
-  const onEnter=(inp,row)=>{ const M=read(), i=idxOf(row);
-    if(!inp.value.trim()){ M[i]={t:'p',x:''}; paint(M,i,0); }
-    else { const p=inp.selectionStart==null?inp.value.length:inp.selectionStart; M[i]={t:'c',x:inp.value.slice(0,p),d:M[i].d}; M.splice(i+1,0,{t:'c',x:inp.value.slice(p),d:false}); paint(M,i+1,0); }
+  const idxOf=el=>[...box.children].indexOf(rowOf(el));
+  // the lines a text block's selection covers: replace block i with [before, ...mk(lines), after]
+  const splitText=(M,i,ta,mk)=>{ const v=ta.value; const a=ta.selectionStart==null?v.length:ta.selectionStart, z=ta.selectionEnd==null?a:ta.selectionEnd; const ls=v.lastIndexOf('\n',a-1)+1; let le=v.indexOf('\n',Math.max(a,z)); if(le<0) le=v.length;
+    const b=M[i], base={i:clampI(b.i), s:b.s||0}; const parts=[]; if(ls>0) parts.push({t:'p',x:v.slice(0,ls-1),...base}); parts.push(...mk(v.slice(ls,le), base)); if(le<v.length) parts.push({t:'p',x:v.slice(le+1),...base});
+    M.splice(i,1,...parts); return {fi:i+(ls>0?1:0), fo:a-ls}; };
+  const indent=(el,dir)=>{ const M=read(), i=idxOf(el); if(i<0) return; const b=M[i];
+    if(b.t!=='p'){ b.i=clampI((b.i||0)+dir); paint(M,i,el.selectionStart); }
+    else { if(dir<0 && !b.i) return; const r=splitText(M,i,el,(x,base)=>[{t:'p',x,i:clampI(base.i+dir),s:base.s}]); paint(M,r.fi,r.fo); }
     later(); };
+  const nextSize=s=>({'0':1,'1':2,'2':-1,'-1':0})[String(s||0)];
+  const resize=el=>{ const M=read(), i=idxOf(el); if(i<0) return; const b=M[i]; let ns;
+    if(b.t!=='p'){ ns=b.s=nextSize(b.s); paint(M,i,el.selectionStart); }
+    else { ns=nextSize(b.s); const r=splitText(M,i,el,(x,base)=>[{t:'p',x,i:base.i,s:ns}]); paint(M,r.fi,r.fo); }
+    toast('Text size: '+DOC_SIZE_NAME[String(ns)]); later(); };
+  const listStart=ta=>{ const v=ta.value, p=ta.selectionStart==null?v.length:ta.selectionStart; const ls=v.lastIndexOf('\n',p-1)+1; const head=v.slice(ls,p); const t=/^[-*•] $/.test(head)?'b':/^\[ ?\] $/.test(head)?'c':null; if(!t) return false;
+    const M=read(), i=idxOf(ta); const b=M[i], base={i:clampI(b.i), s:b.s||0}; let le=v.indexOf('\n',p); if(le<0) le=v.length; const parts=[]; if(ls>0) parts.push({t:'p',x:v.slice(0,ls-1),...base}); parts.push({t, x:v.slice(p,le), d:false, ...base}); if(le<v.length) parts.push({t:'p',x:v.slice(le+1),...base});
+    M.splice(i,1,...parts); paint(M, i+(ls>0?1:0), 0); later(); return true; };
+  const onEnter=(inp,row)=>{ const M=read(), i=idxOf(row); const b=M[i];
+    if(!inp.value.trim()){ if(b.i){ b.i=clampI(b.i-1); paint(M,i,0); } else { M[i]={t:'p',x:'',s:b.s}; paint(M,i,0); } }
+    else { const p=inp.selectionStart==null?inp.value.length:inp.selectionStart; const nb={t:b.t,x:inp.value.slice(p),d:false,i:b.i,s:b.s}; b.x=inp.value.slice(0,p); M.splice(i+1,0,nb); paint(M,i+1,0); }
+    later(); };
+  const isTab=e=>e.key==='Tab'||e.keyCode===9;
   const bind=()=>{
-    box.querySelectorAll('textarea.dp').forEach(ta=>{ ta.oninput=()=>{ fit(ta); later(); }; ta.onfocus=()=>{ lastB=ta; chkLabel(); }; });
+    box.querySelectorAll('textarea.dp').forEach(ta=>{
+      ta.oninput=()=>{ if(listStart(ta)) return; fit(ta); later(); }; ta.onfocus=()=>{ lastB=ta; chkLabel(); };
+      ta.onkeydown=e=>{ if(isTab(e)){ e.preventDefault(); indent(ta, e.shiftKey?-1:1); return; }
+        if((e.key==='Backspace'||e.keyCode===8) && ta.selectionStart===0 && ta.selectionEnd===0 && +ta.dataset.i>0){ e.preventDefault(); indent(ta,-1); } };
+    });
     box.querySelectorAll('.dc').forEach(row=>{ const inp=row.querySelector('.dcx'), bx=row.querySelector('.dbox');
-      bx.onpointerdown=e=>e.preventDefault(); bx.onclick=()=>{ row.classList.toggle('done'); commit(); };
-      // v10.3: an item is a one-row textarea, so the phone keyboard shows Enter (not Next). Last resort: a newline that still lands in the text = Enter there.
-      inp.oninput=()=>{ const k=inp.value.indexOf('\n'); if(k>=0){ inp.value=inp.value.replace(/\n/g,''); try{ inp.setSelectionRange(k,k); }catch(e){} onEnter(inp,row); return; } fit(inp); later(); }; inp.onfocus=()=>{ lastB=inp; chkLabel(); };
-      inp.onkeydown=e=>{ if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); onEnter(inp,row); return; }
-        if((e.key==='Backspace'||e.keyCode===8) && inp.selectionStart===0 && inp.selectionEnd===0){ e.preventDefault(); const M=read(), i=idxOf(row); M[i]={t:'p',x:M[i].x}; paint(M,i,0); later(); } };
+      if(bx){ bx.onpointerdown=e=>e.preventDefault(); bx.onclick=()=>{ row.classList.toggle('done'); commit(); }; }
+      // an item is a one-row textarea, so the phone keyboard shows Enter (not Next). Last resort: a newline that still lands in the text = Enter there.
+      inp.oninput=()=>{ const k=inp.value.indexOf('\n'); if(k>=0){ inp.value=inp.value.replace(/\n/g,''); try{ inp.setSelectionRange(k,k); }catch(e){} onEnter(inp,row); return; } fit(inp); later(); };
+      inp.onfocus=()=>{ lastB=inp; chkLabel(); };
+      inp.onkeydown=e=>{ if(isTab(e)){ e.preventDefault(); indent(inp, e.shiftKey?-1:1); return; }
+        if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); onEnter(inp,row); return; }
+        if((e.key==='Backspace'||e.keyCode===8) && inp.selectionStart===0 && inp.selectionEnd===0){ e.preventDefault(); const M=read(), i=idxOf(row); const b=M[i]; if(b.i){ b.i=clampI(b.i-1); } else { M[i]={t:'p',x:b.x,s:b.s}; } paint(M,i,0); later(); } };
       inp.addEventListener('beforeinput', e=>{ if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'){ e.preventDefault(); onEnter(inp,row); } });
     }); };
   $('#docTitle').oninput=later;
   $('#docTitle').onkeydown=e=>{ if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); const f=box.children[0]; const inp=f&&(f.classList.contains('dc')?f.querySelector('.dcx'):f); if(inp){ lastB=inp; caretTo(inp,0); chkLabel(); } } };
-  $('#docChk').onpointerdown=e=>e.preventDefault();
-  $('#docChk').onclick=()=>{ const M=read(); const cur=(lastB && box.contains(lastB))?lastB:null;
-    if(!cur){ const last=M[M.length-1]; if(last && last.t==='p' && !last.x.trim()) M[M.length-1]={t:'c',x:'',d:false}; else M.push({t:'c',x:'',d:false}); paint(M,M.length-1,0); later(); return; }
-    const i=idxOf(cur);
-    if(M[i].t==='c'){ const p=cur.selectionStart==null?M[i].x.length:cur.selectionStart; M[i]={t:'p',x:M[i].x}; paint(M,i,p); later(); return; }
-    const v=cur.value, p=cur.selectionStart==null?v.length:cur.selectionStart; const ls=v.lastIndexOf('\n',p-1)+1; let le=v.indexOf('\n',p); if(le<0) le=v.length;
-    const parts=[]; if(ls>0) parts.push({t:'p',x:v.slice(0,ls-1)}); parts.push({t:'c',x:v.slice(ls,le),d:false}); if(le<v.length) parts.push({t:'p',x:v.slice(le+1)});
-    M.splice(i,1,...parts); paint(M, i+(ls>0?1:0), p-ls); later(); };
+  const curEl=()=>(lastB && box.contains(lastB))?lastB:null;
+  ['#docChk','#docIn','#docOut','#docSize','#docZm','#docZp'].forEach(s=>{ $(s).onpointerdown=e=>e.preventDefault(); });
+  $('#docIn').onclick=()=>{ const c=curEl(); if(c) indent(c,1); else toast('Tap a line first'); };
+  $('#docOut').onclick=()=>{ const c=curEl(); if(c) indent(c,-1); else toast('Tap a line first'); };
+  $('#docSize').onclick=()=>{ const c=curEl(); if(c) resize(c); else toast('Tap a line or select text first'); };
+  const zoom=dir=>{ const cur=LS.get('docScale',1); let k=DOC_SCALES.indexOf(cur); if(k<0) k=1; k=Math.max(0,Math.min(DOC_SCALES.length-1,k+dir)); LS.set('docScale',DOC_SCALES[k]); const c=curEl(); paint(read(), c?idxOf(c):null, c?c.selectionStart:null); toast('Doc text '+Math.round(DOC_SCALES[k]*100)+'%'); };
+  $('#docZm').onclick=()=>zoom(-1); $('#docZp').onclick=()=>zoom(1);
+  $('#docChk').onclick=()=>{ const M=read(); const cur=curEl();
+    if(!cur){ const last=M[M.length-1]; if(last && last.t==='p' && !last.x.trim()) M[M.length-1]={t:'c',x:'',d:false,i:last.i,s:last.s}; else M.push({t:'c',x:'',d:false}); paint(M,M.length-1,0); later(); return; }
+    const i=idxOf(cur); const b=M[i];
+    if(b.t==='b'){ b.t='c'; b.d=false; paint(M,i,cur.selectionStart); later(); return; }
+    if(b.t==='c'){ const p=cur.selectionStart==null?b.x.length:cur.selectionStart; M[i]={t:'p',x:b.x,i:b.i,s:b.s}; paint(M,i,p); later(); return; }
+    const r=splitText(M,i,cur,(x,base)=>x.split('\n').map(line=>({t:'c',x:line,d:false,i:base.i,s:base.s}))); paint(M,r.fi,r.fo); later(); };
   A.onclick=()=>{ if(!confirm('Delete this doc?')) return; const doc=docById(id); DOC_FLUSH=null; clearTimeout(timer);
     if(doc){ if(doc.fresh) state.docs.items=state.docs.items.filter(x=>x.id!==id); else { Object.assign(doc,{deleted:true, blocks:[], title:'', updated:Date.now()}); docsSave(); } LS.set('docs',state.docs); }
     closeLayer('page'); };

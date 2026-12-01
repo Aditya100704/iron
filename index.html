@@ -411,11 +411,11 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
 .doc .doctitle:focus{border-bottom-color:var(--gold)}
 .docblocks{min-height:40vh;padding-bottom:96px}
 .docblocks textarea.dp{display:block;width:100%;background:none;border:0;border-radius:0;resize:none;min-height:32px;font-size:16px;line-height:1.5;padding:4px 0;overflow:hidden}
-.dc{display:flex;align-items:center;gap:11px;padding:2px 0}
-.dc .dbox{flex:0 0 22px;width:22px;height:22px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.dc{display:flex;align-items:flex-start;gap:11px;padding:2px 0}
+.dc .dbox{flex:0 0 22px;width:22px;height:22px;margin-top:6px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;transition:background .15s,border-color .15s}
 .dc.done .dbox{background:var(--green);border-color:var(--green)}
 .dc.done .dbox::after{content:'\2713';color:#06140d;font-weight:900;font-size:13px;line-height:1}
-.dc .dcx{flex:1;min-width:0;background:none;border:0;border-radius:0;min-height:0;font-size:16px;padding:6px 0}
+.dc .dcx{flex:1;min-width:0;background:none;border:0;border-radius:0;min-height:0;font-size:16px;line-height:1.4;padding:6px 0;resize:none;overflow:hidden;display:block}
 .dc.done .dcx{color:var(--muted);text-decoration:line-through}
 .docbar{position:fixed;right:var(--pad);bottom:calc(16px + var(--safe-b));z-index:5;display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
 .page .bar .act.del{background:none;color:var(--red);border:1px solid #4a2326}
@@ -816,7 +816,7 @@ function slotsFor(day){
   const logged=[...new Set(ds.map(s=>s.exercise))].filter(n=>!shown.has(n));
   return slots.concat(logged.map(n=>({muscle:exInfo(n).muscle, sets:setsN(ds.filter(s=>s.exercise===n)), reps:'', primary:n, alts:[], key:'logged:'+n, logged:true})));
 }
-function slotExercise(slot){ if(slot.logged) return slot.primary; const today=(state.settings.swapsDay[curDate()]||{})[slot.key]; return today || state.settings.swaps[slot.key] || usualFor(slot) || slot.primary; }
+function slotExercise(slot){ if(slot.logged) return slot.primary; const today=(state.settings.swapsDay[curDate()]||{})[slot.key]; if(today || state.settings.swaps[slot.key]) return today || state.settings.swaps[slot.key]; const u=usualFor(slot); if(u){ const ds=daySets(curDate()); if(!ds.some(s=>s.exercise===u) && ds.some(s=>s.exercise===slot.primary)) return slot.primary; return u; } return slot.primary; }
 /* v10.2 (his ask 2026-12-01: "the exercises that I use the most should be in default, and the swap options should be the most common ones I use"):
    usage = distinct days in the last 70 he logged an exercise inside a workout of that plan day. Each slot defaults to its most-used option
    (same muscle, used on 2+ days, more than the plan's own pick), greedy across the day so two slots never get the same exercise.
@@ -1338,8 +1338,8 @@ function pageDoc(B,T,A,id){
       if(b.t==='p' && last && last.t==='p'){ if(j===fi){ nfi=N.length-1; nfo=last.x.length+1+fo0; } last.x=last.x+'\n'+(b.x||''); }
       else { N.push({t:b.t, x:b.x||'', d:!!b.d}); if(j===fi){ nfi=N.length-1; nfo=fo0; } } });
     if(!N.length){ N.push({t:'p',x:''}); }
-    box.innerHTML=N.map((b,i)=>b.t==='c'?`<div class="dc ${b.d?'done':''}"><button class="dbox" type="button" aria-label="tick"></button><input class="dcx" enterkeyhint="next" autocomplete="off" value="${esc(b.x)}"></div>`:`<textarea class="dp" rows="1" placeholder="${N.length===1?'Start writing…':''}">${esc(b.x)}</textarea>`).join('');
-    [...box.querySelectorAll('textarea.dp')].forEach(fit); bind();
+    box.innerHTML=N.map((b,i)=>b.t==='c'?`<div class="dc ${b.d?'done':''}"><button class="dbox" type="button" aria-label="tick"></button><textarea class="dcx" rows="1" autocomplete="off">${esc(b.x)}</textarea></div>`:`<textarea class="dp" rows="1" placeholder="${N.length===1?'Start writing…':''}">${esc(b.x)}</textarea>`).join('');
+    [...box.querySelectorAll('textarea')].forEach(fit); bind();
     if(nfi!=null){ const el=box.children[nfi]; const inp=el.classList.contains('dc')?el.querySelector('.dcx'):el; lastB=inp; caretTo(inp, nfo); }
     chkLabel(); };
   const idxOf=el=>[...box.children].indexOf(el.closest('.dc')||el);
@@ -1351,7 +1351,8 @@ function pageDoc(B,T,A,id){
     box.querySelectorAll('textarea.dp').forEach(ta=>{ ta.oninput=()=>{ fit(ta); later(); }; ta.onfocus=()=>{ lastB=ta; chkLabel(); }; });
     box.querySelectorAll('.dc').forEach(row=>{ const inp=row.querySelector('.dcx'), bx=row.querySelector('.dbox');
       bx.onpointerdown=e=>e.preventDefault(); bx.onclick=()=>{ row.classList.toggle('done'); commit(); };
-      inp.oninput=later; inp.onfocus=()=>{ lastB=inp; chkLabel(); };
+      // v10.3: an item is a one-row textarea, so the phone keyboard shows Enter (not Next). Last resort: a newline that still lands in the text = Enter there.
+      inp.oninput=()=>{ const k=inp.value.indexOf('\n'); if(k>=0){ inp.value=inp.value.replace(/\n/g,''); try{ inp.setSelectionRange(k,k); }catch(e){} onEnter(inp,row); return; } fit(inp); later(); }; inp.onfocus=()=>{ lastB=inp; chkLabel(); };
       inp.onkeydown=e=>{ if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); onEnter(inp,row); return; }
         if((e.key==='Backspace'||e.keyCode===8) && inp.selectionStart===0 && inp.selectionEnd===0){ e.preventDefault(); const M=read(), i=idxOf(row); M[i]={t:'p',x:M[i].x}; paint(M,i,0); later(); } };
       inp.addEventListener('beforeinput', e=>{ if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'){ e.preventDefault(); onEnter(inp,row); } });
@@ -1669,12 +1670,13 @@ let pad={day:null, slot:null, name:'', unit:'kg', rir:null, rpe:null, hard:false
 // ± follows the number: a whole number moves 5, a half-plate number (22.5) moves 2.5.
 const stepFor = v => { const n=numIn(v)||0; return (n && Math.round(n*10)%10!==0) ? 2.5 : 5; };
 /* v10.2 (his report 2026-12-01: "some of them should be 1 or 2.5 or 5 but they increment in 10 or so"): the step is always one of 1 / 2 / 2.5 / 5.
-   Fit = the biggest step every weight he has used sits on (one stray entry forgiven from 6 weights up); the old smallest-gap fallback (0.5, 3, 4...) is gone.
+   Fit = the biggest step every weight he has used sits on (a typo like 54.5 that fits no step at all is ignored); the old smallest-gap fallback (0.5, 3, 4...) is gone.
+   v10.3: no other slack. One 27.5 in the history proves the machine moves in 2.5, so it stays 2.5.
    The weight on screen must sit on the step too (22.5 can't step by 5). The chip next to kg overrides it per exercise + unit, saved in settings.wsteps. */
 const STEP_OPTS=[1,2,2.5,5];
 const onStep=(w,st)=>Math.abs(w/st-Math.round(w/st))<1e-6;
-function stepFit(ws){ const n=ws.length; if(!n) return 0; const slack=n>=6?1:0; for(const st of [5,2.5,2,1]){ if(ws.filter(w=>!onStep(w,st)).length<=slack) return st; } return 1; }
-function stepAuto(name, unit, v){ const ws=[...new Set(exSets(name).filter(x=>x.unit===unit && +x.weight>0).map(x=>+x.weight))]; let st=ws.length?stepFit(ws):(/dumb|\bdb\b/i.test(name)?(unit==='lb'?5:2):5); const cur=numIn(v); if(cur>0){ while(st>1 && !onStep(cur,st)) st=STEP_OPTS[STEP_OPTS.indexOf(st)-1]; } return st; }
+function stepFit(ws){ ws=ws.filter(w=>STEP_OPTS.some(st=>onStep(w,st))); if(!ws.length) return 0; for(const st of [5,2.5,2,1]){ if(ws.every(w=>onStep(w,st))) return st; } return 1; }
+function stepAuto(name, unit, v){ const ws=[...new Set(exSets(name).filter(x=>x.unit===unit && +x.weight>0).map(x=>+x.weight))]; let st=stepFit(ws)||(/dumb|\bdb\b/i.test(name)?(unit==='lb'?5:2):5); const cur=numIn(v); if(cur>0){ while(st>1 && !onStep(cur,st)) st=STEP_OPTS[STEP_OPTS.indexOf(st)-1]; } return st; }
 function stepForEx(name, unit, v){ const own=(state.settings.wsteps||{})[name+'|'+unit]; return own || stepAuto(name, unit, v); }
 function renderStep(){ const b=$('#padStep'); if(!b) return; const own=(state.settings.wsteps||{})[pad.name+'|'+pad.unit]; b.textContent='± '+fmtW(pad.wStep); b.classList.toggle('own', !!own); }
 function padTarget(){ const D=curDate(); const mine=daySets(D).filter(s=>s.exercise===pad.name); const t=targetFor(pad.slot,pad.name,pad.unit,D); pad.target=targetSet(t, mine.length); pad.why=t?t.why:''; }

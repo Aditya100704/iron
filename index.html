@@ -401,6 +401,32 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
 .jentry{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px}
 .jentry .d{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
 .jentry .tx{white-space:pre-wrap;line-height:1.45}
+/* v10.2 Docs */
+.dcard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:9px;cursor:pointer}
+.dcard .tt{font-weight:700;font-size:16px}
+.dcard .pv{color:var(--muted);font-size:13px;margin-top:4px;white-space:pre-wrap;max-height:2.9em;overflow:hidden}
+.dcard .meta{font-family:var(--mono);font-size:11px;letter-spacing:.04em;color:var(--dim);margin-top:8px;display:flex;gap:12px}
+.dcard .meta .prog{color:var(--green)}
+.doc .doctitle{width:100%;background:none;border:0;border-radius:0;border-bottom:1px solid var(--line);min-height:0;font-size:22px;font-weight:800;padding:4px 0 10px;margin-bottom:8px}
+.doc .doctitle:focus{border-bottom-color:var(--gold)}
+.docblocks{min-height:40vh;padding-bottom:96px}
+.docblocks textarea.dp{display:block;width:100%;background:none;border:0;border-radius:0;resize:none;min-height:32px;font-size:16px;line-height:1.5;padding:4px 0;overflow:hidden}
+.dc{display:flex;align-items:center;gap:11px;padding:2px 0}
+.dc .dbox{flex:0 0 22px;width:22px;height:22px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;transition:background .15s,border-color .15s}
+.dc.done .dbox{background:var(--green);border-color:var(--green)}
+.dc.done .dbox::after{content:'\2713';color:#06140d;font-weight:900;font-size:13px;line-height:1}
+.dc .dcx{flex:1;min-width:0;background:none;border:0;border-radius:0;min-height:0;font-size:16px;padding:6px 0}
+.dc.done .dcx{color:var(--muted);text-decoration:line-through}
+.docbar{position:fixed;right:var(--pad);bottom:calc(16px + var(--safe-b));z-index:5;display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
+.page .bar .act.del{background:none;color:var(--red);border:1px solid #4a2326}
+.chkbtn{display:inline-flex;align-items:center;gap:9px;padding:11px 18px;border-radius:999px;background:linear-gradient(135deg,#F7D27A,var(--gold) 55%,#DFA92F);color:var(--gold-ink);font-weight:800;letter-spacing:.01em;box-shadow:0 8px 22px rgba(242,193,78,.28)}
+.chkbtn .bx{display:grid;place-items:center;width:18px;height:18px;border-radius:5px;border:2px solid var(--gold-ink);font-size:11px;font-weight:900;line-height:1}
+.chkbtn.on{background:var(--raised);color:var(--gold);box-shadow:none;outline:1px solid var(--gold)}
+.chkbtn.on .bx{border-color:var(--gold)}
+.docsaved{font-family:var(--mono);font-size:11px;color:var(--dim)}
+#docKeep{position:fixed;left:-60px;top:40%;width:2px;height:2px;min-height:0;opacity:0;padding:0;border:0}
+.stepchip{margin-left:6px;color:var(--muted)}
+.stepchip.own{color:var(--gold);border-color:#6b5520}
 .gal{position:fixed;inset:0;background:#000;z-index:95;display:none;flex-direction:column}
 .gal.on{display:flex}
 .gal .track{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -519,7 +545,7 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
 <div class="pad" id="pad">
   <div class="who"><span id="padWho">—</span><span id="padSetN"></span></div>
   <div class="fields">
-    <div class="field"><div class="flabel">Weight <button class="unitbtn" id="padUnit" type="button">kg</button></div><div class="row"><button class="step" data-step="-1">−</button><input id="padW" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><button class="step" data-step="1">+</button></div></div>
+    <div class="field"><div class="flabel">Weight <button class="unitbtn" id="padUnit" type="button">kg</button><button class="unitbtn stepchip" id="padStep" type="button" title="Tap to change the +/- step for this exercise">± 5</button></div><div class="row"><button class="step" data-step="-1">−</button><input id="padW" type="text" inputmode="decimal" autocomplete="off" placeholder="0"><button class="step" data-step="1">+</button></div></div>
     <div class="field"><div class="flabel">Reps</div><div class="row"><button class="step" data-rstep="-1">−</button><input id="padR" type="number" inputmode="numeric" placeholder="0"><button class="step" data-rstep="1">+</button></div></div>
   </div>
   <div class="rirrow"><button class="lbl" id="rirLbl" type="button" title="Tap to switch RIR / RPE">RIR</button><div class="chips" id="rirChips"></div></div>
@@ -541,6 +567,7 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
     <button data-page="photos"><span class="ic">◉</span><span class="t">Photos</span><span class="s">Progress pics, one tap</span></button>
     <button data-page="exercises"><span class="ic">◇</span><span class="t">Exercises</span><span class="s">Library, units, bests</span></button>
     <button data-page="journal"><span class="ic">✍</span><span class="t">Journal</span><span class="s">Thoughts, filed for the coach</span></button>
+    <button data-page="docs"><span class="ic">▤</span><span class="t">Docs</span><span class="s">Notes and checklists, one doc each</span></button>
     <button data-page="later"><span class="ic">⏳</span><span class="t">Later</span><span class="s">Not-now tasks, out of your open count</span></button>
     <button data-page="speak"><span class="ic">♪</span><span class="t">Read aloud</span><span class="s">Paste anything, hear it in a real voice</span></button>
     <button data-page="charts"><span class="ic">▲</span><span class="t">Progress</span><span class="s">Volume, e1RM, PRs</span></button>
@@ -613,7 +640,7 @@ const state = {
   session: LS.get('session', null),
   viewDay: null, photosMeta: [],
 };
-for(const k of ['swaps','units','extra','setsOv','swapsDay','platDismiss','deload','deloadNo','volSeen']) state.settings[k]=state.settings[k]||{}; if(!state.settings.alertsV81){ state.settings.alerts=Object.assign({}, state.settings.alerts||{}, {notify:false}); state.settings.alertsV81=1; try{ LS.set('settings',state.settings); }catch(e){} } /* v8.1: notifications off by default (his order 10-02); sound stays on */
+for(const k of ['swaps','units','extra','setsOv','swapsDay','platDismiss','deload','deloadNo','volSeen','wsteps','defPin']) state.settings[k]=state.settings[k]||{}; if(!state.settings.alertsV81){ state.settings.alerts=Object.assign({}, state.settings.alerts||{}, {notify:false}); state.settings.alertsV81=1; try{ LS.set('settings',state.settings); }catch(e){} } /* v8.1: notifications off by default (his order 10-02); sound stays on */
 const persist = () => { tasksWrite(); LS.set('exercises',state.exercises); LS.set('sets',state.sets); LS.set('workouts',state.workouts); LS.set('plans',state.plans); LS.set('settings',state.settings); LS.set('queue',state.queue); LS.set('session',state.session); LS.set('lastSync',state.lastSync); LS.set('recovery',state.recovery); LS.set('notes',state.notes); LS.set('volume',state.volume); LS.set('foods',state.foods); LS.set('meals',state.meals); LS.set('body',state.body); };
 function setStatus(cls, txt){ const el=$('#status'); el.className='status '+cls; $('#statusTxt').textContent=txt; }
 
@@ -627,7 +654,7 @@ async function fullSync(){
       api.get("workouts?select=id,date,plan_id,day_key,day_name,note,started_at,finished_at&order=date.desc&limit=500"),
       api.get("recovery?select=id,date,workout_id,muscle,status,created_at&order=date.desc&limit=1000"),
       api.get("coach_notes?select=id,created_at,week_start,title,body,read_at&order=created_at.desc&limit=30"),
-      api.get("settings?select=key,value&key=in.(volume,tasks,vision,vlog,weekday,restEx)"),
+      api.get("settings?select=key,value&key=in.(volume,tasks,vision,vlog,weekday,restEx,docs)"),
       api.get("food_items?select=name,slot,kcal,protein,uses,last_used,archived&order=uses.desc"),
       api.get("meals?select=id,date,slot,item,kcal,protein,qty,note,created_at&order=date.desc,created_at.asc&limit=1500"),
       api.get("body_metrics?select=date,weight,waist_above,waist_at,note&order=date.desc&limit=400"),
@@ -636,6 +663,7 @@ async function fullSync(){
     const pendingRec=new Set(state.queue.filter(op=>op.t==='rec.insert').map(op=>op.row.id)); state.recovery = rec.concat((state.recovery||[]).filter(r=>pendingRec.has(r.id) && !rec.some(x=>x.id===r.id)));
     const volRow=vol.find(r=>r.key==='volume'); if(volRow && volRow.value) state.volume = volRow.value;
     const lRow=vol.find(r=>r.key==='vlog'); if(lRow && lRow.value && (lRow.value.sessions||[]).length>=((state.settings.vlog||{}).sessions||[]).length) state.settings.vlog=lRow.value;
+    const dRow=vol.find(r=>r.key==='docs'); if(dRow && dRow.value){ state.docs=docsMerge(state.docs, dRow.value); LS.set('docs',state.docs); if(docsSig(state.docs)!==docsSig(dRow.value)) enqueueOnce({t:'docs.sync'}); } else if(docsList(true).some(d=>!d.fresh)) enqueueOnce({t:'docs.sync'});
     const vRow=vol.find(r=>r.key==='vision'); if(vRow && vRow.value){ const loc=visionData(); if((vRow.value.updated||0)>=(loc.updated||0)){ state.vision=vRow.value; LS.set('vision',state.vision); } }
     const tRow=vol.find(r=>r.key==='tasks'); if(tRow && tRow.value){ const remote=tRow.value; tasksStamp(); const before=notesSig(); const merged=tasksMerge(state.tasks, remote); tasksAdopt(merged); if(notesSig()!==before) tasksRefreshUI(); if(tasksSig(state.tasks)!==tasksSig(remote)) enqueueOnce({t:'tasks.sync'}); }
     const pendM=new Set(state.queue.filter(op=>op.t==='meal.insert').map(op=>op.row.id)); state.meals = meals.concat((state.meals||[]).filter(m=>pendM.has(m.id) && !meals.some(x=>x.id===m.id)));
@@ -656,7 +684,7 @@ function flushQueue(){ if(FLUSHING){ FLUSH_AGAIN=true; return FLUSHING; } FLUSHI
 /* v9.3: a bulk upsert must have the same keys in every row (PostgREST PGRST102 "All object keys must match"). Health Connect days carry different fields, so rows are sent in groups of identical key sets; a missing field is never sent as null, so it can't wipe a value already stored */
 async function postGrouped(table, rows){ const g={}; (rows||[]).forEach(r=>{ const k=Object.keys(r).sort().join(','); (g[k]=g[k]||[]).push(r); }); for(const k in g) await api.post(table, g[k], 'resolution=merge-duplicates,return=minimal'); }
 /* v9.3: changes that nothing else depends on (phone health data, settings, notes) never hold up the workout queue: if one fails, it waits and the rest go on */
-const INDEPENDENT = t => /^health\./.test(t) || t==='setting.upsert' || t==='tasks.sync' || t==='note.read';
+const INDEPENDENT = t => /^health\./.test(t) || t==='setting.upsert' || t==='tasks.sync' || t==='docs.sync' || t==='note.read';
 async function flushOp(op){
   if(op.t==='set.insert') await api.post('sets',[op.row]);
   else if(op.t==='set.delete') await api.del('sets','id=eq.'+op.id);
@@ -671,6 +699,7 @@ async function flushOp(op){
   else if(op.t==='rec.insert') await api.post('recovery',[op.row]);
   else if(op.t==='note.read') await api.patch('coach_notes','id=eq.'+op.id,{read_at:op.at});
   else if(op.t==='tasks.sync') await tasksPush();
+  else if(op.t==='docs.sync') await docsPush();
   else if(op.t==='setting.upsert' && op.row && op.row.key==='tasks') await tasksPush();
   else if(op.t==='setting.upsert') await api.post('settings',[op.row],'resolution=merge-duplicates,return=minimal');
   else if(op.t==='meal.insert') await api.post('meals',[op.row]);
@@ -787,7 +816,24 @@ function slotsFor(day){
   const logged=[...new Set(ds.map(s=>s.exercise))].filter(n=>!shown.has(n));
   return slots.concat(logged.map(n=>({muscle:exInfo(n).muscle, sets:setsN(ds.filter(s=>s.exercise===n)), reps:'', primary:n, alts:[], key:'logged:'+n, logged:true})));
 }
-function slotExercise(slot){ if(slot.logged) return slot.primary; const today=(state.settings.swapsDay[curDate()]||{})[slot.key]; return today || state.settings.swaps[slot.key] || slot.primary; }
+function slotExercise(slot){ if(slot.logged) return slot.primary; const today=(state.settings.swapsDay[curDate()]||{})[slot.key]; return today || state.settings.swaps[slot.key] || usualFor(slot) || slot.primary; }
+/* v10.2 (his ask 2026-12-01: "the exercises that I use the most should be in default, and the swap options should be the most common ones I use"):
+   usage = distinct days in the last 70 he logged an exercise inside a workout of that plan day. Each slot defaults to its most-used option
+   (same muscle, used on 2+ days, more than the plan's own pick), greedy across the day so two slots never get the same exercise.
+   "Make default" in the swap sheet pins the slot (settings.defPin) and switches the auto pick off for it. */
+const USUAL_DAYS=70; let USUAL_C={};
+function usageSince(){ return isoLocal(Date.now()-USUAL_DAYS*864e5); }
+function dayUsage(dayKey){ const since=usageSince(); const wk=new Set(state.workouts.filter(w=>w.day_key===dayKey).map(w=>w.id)); const m={}; state.sets.forEach(s=>{ if(s.date>=since && s.reps>0 && wk.has(s.workout_id)) (m[s.exercise]=m[s.exercise]||new Set()).add(s.date); }); const o={}; for(const k in m) o[k]=m[k].size; return o; }
+function allUsage(){ const k='*|'+state.sets.length; if(USUAL_C[k]) return USUAL_C[k]; const since=usageSince(); const m={}; state.sets.forEach(s=>{ if(s.date>=since && s.reps>0) (m[s.exercise]=m[s.exercise]||new Set()).add(s.date); }); const o={}; for(const x in m) o[x]=m[x].size; for(const x in USUAL_C) if(x[0]==='*') delete USUAL_C[x]; USUAL_C[k]=o; return o; }
+function usualMap(dayKey){ const plan=activePlan(); const day=plan && plan.data && plan.data.days.find(d=>d.key===dayKey); if(!day) return {};
+  const sig=state.sets.length+'|'+state.workouts.length+'|'+plan.id+'|'+JSON.stringify(state.settings.defPin||{})+'|'+day.slots.map(x=>x.primary+','+(x.alts||[]).join(',')).join(';');
+  const c=USUAL_C['d|'+dayKey]; if(c && c.sig===sig) return c.v;
+  const use=dayUsage(dayKey), pin=state.settings.defPin||{}, used=new Set(), pairs=[], got={}, v={};
+  day.slots.forEach((sl,i)=>{ const key=dayKey+':'+i; if(pin[key]){ used.add(sl.primary); return; } [sl.primary,...(sl.alts||[])].filter((n,j,a)=>n && a.indexOf(n)===j && (n===sl.primary || exInfo(n).muscle===sl.muscle)).forEach(n=>pairs.push({i,n,c:use[n]||0,p:n===sl.primary?1:0})); });
+  pairs.sort((a,b)=>b.c-a.c || b.p-a.p); pairs.forEach(x=>{ if(got[x.i]!=null || used.has(x.n)) return; got[x.i]=x.n; used.add(x.n); });
+  day.slots.forEach((sl,i)=>{ const key=dayKey+':'+i, pk=got[i]; if(!pin[key] && pk && pk!==sl.primary && (use[pk]||0)>=2 && (use[pk]||0)>(use[sl.primary]||0)) v[key]=pk; });
+  USUAL_C['d|'+dayKey]={sig,v}; return v; }
+function usualFor(slot){ const m=/^([^:]+):(\d+)$/.exec((slot&&slot.key)||''); if(!m) return null; try{ return usualMap(m[1])[slot.key]||null; }catch(e){ return null; } }
 function volAdj(key){ return ((state.volume&&state.volume.adjust)||{})[key]||0; }
 function plannedSets(slot){
   if(slot.logged) return slot.sets;
@@ -937,6 +983,7 @@ function deloadCard(){ if(!deloadSuggested()) return ''; return `<div class="vol
 state.health = LS.get('health', {daily:{}, sessions:{}, lastSync:0, granted:false});
 state.tasks = LS.get('tasks', {items:[], updated:0, lineIdx:0});
 state.vision = LS.get('vision', {lines:[], updated:0});
+state.docs = LS.get('docs', {items:[]}); if(!state.docs || !Array.isArray(state.docs.items)) state.docs={items:[]};
 const isNative = () => !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
 document.documentElement.classList.toggle('web', !isNative()); /* v9.7: website-only styling (the pinned notes stats) */
 const HC = () => (isNative() && Capacitor.Plugins && Capacitor.Plugins.HealthConnect) || null;
@@ -1246,6 +1293,86 @@ function pageSpeak(B,T,A){ if(T) T.textContent='Read aloud'; if(A){ A.textConten
     const text=spkStrip(ta.value).trim(); if(!text){ toast('Nothing to read'); return; } spkStop(); SPK.chunks=spkChunks(text); spkPlayFrom(0); };
   $('#spkStopB').onclick=spkStop; spkPaint(); }
 /* v9.4: "For later": tasks and notes that matter but not now. Out of the open count and the main list; ticked or sent back from here */
+/* ================= DOCS (v10.2, his ask 2026-12-01) =================
+   ⋯ → Docs. Each doc = a title + blocks: text ('p') and checklist items ('c'). The Checklist button turns the current line into a checkbox
+   (or a checkbox back into text). In a checklist, Enter = next checkbox, Enter on an empty one = back to text; Backspace at the start of
+   an item = back to text. Stored in settings key 'docs' (per-doc newest-wins merge, deletes kept as tombstones), never in 'tasks'. */
+let DOC_FLUSH=null;
+function docsList(all){ return (state.docs.items||[]).filter(d=>all || !d.deleted); }
+function docById(id){ return (state.docs.items||[]).find(d=>d.id===id); }
+function docsSig(D){ return JSON.stringify(((D&&D.items)||[]).filter(d=>!d.fresh).map(d=>[d.id,d.updated||0]).sort((a,b)=>a[0]<b[0]?-1:1)); }
+function docsMerge(a, b){ const m=new Map(); [...((a&&a.items)||[]), ...((b&&b.items)||[])].forEach(d=>{ if(!d||!d.id) return; const o=m.get(d.id); if(!o || (d.updated||0)>(o.updated||0)) m.set(d.id,d); }); return {items:[...m.values()]}; }
+function docsSave(){ LS.set('docs',state.docs); enqueueOnce({t:'docs.sync'}); }
+async function docsPush(){ const rows=await api.get("settings?select=value&key=eq.docs"); const remote=rows[0]&&rows[0].value; state.docs=docsMerge(state.docs, remote); LS.set('docs',state.docs); await api.post('settings',[{key:'docs', value:{items:state.docs.items.filter(d=>!d.fresh)}}],'resolution=merge-duplicates,return=minimal'); }
+function docText(d){ return (d.blocks||[]).map(b=>b.x||'').join('\n').trim(); }
+function pageDocs(B,T,A){
+  T.textContent='Docs'; B.dataset.view='docs'; A.textContent='+ New'; A.className='act';
+  A.onclick=()=>{ const now=Date.now(); const d={id:uid(), title:'', blocks:[{t:'p',x:''}], created:now, updated:now, fresh:true}; state.docs.items.push(d); LS.set('docs',state.docs); openPage('doc', d.id); };
+  const ds=docsList().filter(d=>!d.fresh).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  B.innerHTML=`<div class="empty" style="text-align:left;padding:0 0 12px">One doc per thing: notes, plans, packing lists. Tap ☑ Checklist inside a doc to start ticking.</div>`+(ds.map(d=>{ const cs=(d.blocks||[]).filter(b=>b.t==='c'); const done=cs.filter(b=>b.d).length; const body=(d.blocks||[]).map(b=>(b.t==='c'?(b.d?'☑ ':'☐ '):'')+(b.x||'')).join('\n').trim();
+    return `<div class="dcard" data-doc="${d.id}"><div class="tt">${esc(d.title||(docText(d).split('\n')[0])||'Untitled')}</div>${body?`<div class="pv">${esc(body.slice(0,220))}</div>`:''}<div class="meta"><span>${new Date(d.updated||d.created).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span>${cs.length?`<span class="prog">${done}/${cs.length} done</span>`:''}</div></div>`; }).join('')||'<div class="empty">No docs yet. Tap + New.</div>');
+  $$('#pageBody [data-doc]').forEach(el=>el.onclick=()=>openPage('doc', el.dataset.doc));
+}
+function pageDoc(B,T,A,id){
+  const d=docById(id); if(!d || d.deleted){ pageDocs(B,T,A); return; }
+  T.textContent='Doc'; B.dataset.view='doc'; A.textContent='Delete'; A.className='act del';
+  B.innerHTML=`<div class="doc"><input class="doctitle" id="docTitle" placeholder="Title" autocomplete="off" value="${esc(d.title||'')}"><div class="docblocks" id="docBlocks"></div>
+    <div class="docbar"><button class="chkbtn" id="docChk" type="button"><span class="bx">✓</span><span id="docChkT">Checklist</span></button><span class="docsaved" id="docSaved"></span></div><input id="docKeep" aria-hidden="true" tabindex="-1" autocomplete="off"></div>`;
+  const box=$('#docBlocks'); let timer=null, lastB=null;
+  const read=()=>[...box.children].map(el=>el.classList.contains('dc')?{t:'c', x:el.querySelector('.dcx').value, d:el.classList.contains('done')}:{t:'p', x:el.value});
+  const commit=()=>{ clearTimeout(timer); timer=null; const doc=docById(id); if(!doc || doc.deleted || !box.isConnected) return; const blocks=read(), title=$('#docTitle').value.trim();
+    const empty=!title && blocks.every(b=>!(b.x||'').trim());
+    if(empty && doc.fresh){ state.docs.items=state.docs.items.filter(x=>x.id!==id); LS.set('docs',state.docs); return; }
+    if(!doc.fresh && JSON.stringify(blocks)===JSON.stringify(doc.blocks) && title===(doc.title||'')) return;
+    Object.assign(doc,{title, blocks, updated:Date.now()}); delete doc.fresh; docsSave(); const sv=$('#docSaved'); if(sv) sv.textContent='saved'; };
+  const later=()=>{ clearTimeout(timer); const sv=$('#docSaved'); if(sv) sv.textContent=''; timer=setTimeout(commit, 700); };
+  DOC_FLUSH=commit;
+  const fit=ta=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
+  const caretTo=(el,pos)=>{ el.focus(); try{ const p=pos==null?el.value.length:Math.min(pos, el.value.length); el.setSelectionRange(p,p); }catch(e){} };
+  const chkLabel=()=>{ const inC=!!(lastB && lastB.classList && lastB.classList.contains('dcx') && box.contains(lastB)); $('#docChk').classList.toggle('on', inC); $('#docChkT').textContent=inC?'Text':'Checklist'; };
+  // paint: rebuild from a model (adjacent text blocks merge), then put the caret in block fi at offset fo.
+  // Focus parks on #docKeep first so the phone keyboard never drops while the old inputs are replaced.
+  const paint=(M, fi, fo)=>{ const keep=$('#docKeep'); if(document.activeElement && box.contains(document.activeElement)) keep.focus();
+    const N=[]; let nfi=null, nfo=0; const fo0=(fi!=null && fo==null && M[fi])?M[fi].x.length:(fo||0);
+    M.forEach((b,j)=>{ const last=N[N.length-1];
+      if(b.t==='p' && last && last.t==='p'){ if(j===fi){ nfi=N.length-1; nfo=last.x.length+1+fo0; } last.x=last.x+'\n'+(b.x||''); }
+      else { N.push({t:b.t, x:b.x||'', d:!!b.d}); if(j===fi){ nfi=N.length-1; nfo=fo0; } } });
+    if(!N.length){ N.push({t:'p',x:''}); }
+    box.innerHTML=N.map((b,i)=>b.t==='c'?`<div class="dc ${b.d?'done':''}"><button class="dbox" type="button" aria-label="tick"></button><input class="dcx" enterkeyhint="next" autocomplete="off" value="${esc(b.x)}"></div>`:`<textarea class="dp" rows="1" placeholder="${N.length===1?'Start writing…':''}">${esc(b.x)}</textarea>`).join('');
+    [...box.querySelectorAll('textarea.dp')].forEach(fit); bind();
+    if(nfi!=null){ const el=box.children[nfi]; const inp=el.classList.contains('dc')?el.querySelector('.dcx'):el; lastB=inp; caretTo(inp, nfo); }
+    chkLabel(); };
+  const idxOf=el=>[...box.children].indexOf(el.closest('.dc')||el);
+  const onEnter=(inp,row)=>{ const M=read(), i=idxOf(row);
+    if(!inp.value.trim()){ M[i]={t:'p',x:''}; paint(M,i,0); }
+    else { const p=inp.selectionStart==null?inp.value.length:inp.selectionStart; M[i]={t:'c',x:inp.value.slice(0,p),d:M[i].d}; M.splice(i+1,0,{t:'c',x:inp.value.slice(p),d:false}); paint(M,i+1,0); }
+    later(); };
+  const bind=()=>{
+    box.querySelectorAll('textarea.dp').forEach(ta=>{ ta.oninput=()=>{ fit(ta); later(); }; ta.onfocus=()=>{ lastB=ta; chkLabel(); }; });
+    box.querySelectorAll('.dc').forEach(row=>{ const inp=row.querySelector('.dcx'), bx=row.querySelector('.dbox');
+      bx.onpointerdown=e=>e.preventDefault(); bx.onclick=()=>{ row.classList.toggle('done'); commit(); };
+      inp.oninput=later; inp.onfocus=()=>{ lastB=inp; chkLabel(); };
+      inp.onkeydown=e=>{ if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); onEnter(inp,row); return; }
+        if((e.key==='Backspace'||e.keyCode===8) && inp.selectionStart===0 && inp.selectionEnd===0){ e.preventDefault(); const M=read(), i=idxOf(row); M[i]={t:'p',x:M[i].x}; paint(M,i,0); later(); } };
+      inp.addEventListener('beforeinput', e=>{ if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'){ e.preventDefault(); onEnter(inp,row); } });
+    }); };
+  $('#docTitle').oninput=later;
+  $('#docTitle').onkeydown=e=>{ if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); const f=box.children[0]; const inp=f&&(f.classList.contains('dc')?f.querySelector('.dcx'):f); if(inp){ lastB=inp; caretTo(inp,0); chkLabel(); } } };
+  $('#docChk').onpointerdown=e=>e.preventDefault();
+  $('#docChk').onclick=()=>{ const M=read(); const cur=(lastB && box.contains(lastB))?lastB:null;
+    if(!cur){ const last=M[M.length-1]; if(last && last.t==='p' && !last.x.trim()) M[M.length-1]={t:'c',x:'',d:false}; else M.push({t:'c',x:'',d:false}); paint(M,M.length-1,0); later(); return; }
+    const i=idxOf(cur);
+    if(M[i].t==='c'){ const p=cur.selectionStart==null?M[i].x.length:cur.selectionStart; M[i]={t:'p',x:M[i].x}; paint(M,i,p); later(); return; }
+    const v=cur.value, p=cur.selectionStart==null?v.length:cur.selectionStart; const ls=v.lastIndexOf('\n',p-1)+1; let le=v.indexOf('\n',p); if(le<0) le=v.length;
+    const parts=[]; if(ls>0) parts.push({t:'p',x:v.slice(0,ls-1)}); parts.push({t:'c',x:v.slice(ls,le),d:false}); if(le<v.length) parts.push({t:'p',x:v.slice(le+1)});
+    M.splice(i,1,...parts); paint(M, i+(ls>0?1:0), p-ls); later(); };
+  A.onclick=()=>{ if(!confirm('Delete this doc?')) return; const doc=docById(id); DOC_FLUSH=null; clearTimeout(timer);
+    if(doc){ if(doc.fresh) state.docs.items=state.docs.items.filter(x=>x.id!==id); else { Object.assign(doc,{deleted:true, blocks:[], title:'', updated:Date.now()}); docsSave(); } LS.set('docs',state.docs); }
+    closeLayer('page'); };
+  paint((d.blocks&&d.blocks.length)?d.blocks:[{t:'p',x:''}], null);
+  if(d.fresh) setTimeout(()=>{ const t=$('#docTitle'); if(t) t.focus(); },80);
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && DOC_FLUSH){ try{ DOC_FLUSH(); }catch(e){} } });
 function pageLater(B,T,A){
   T.textContent='Later'; B.dataset.view='later'; A.className='act hidden';
   const items=laterItems().sort((a,b)=>(a.later_at||'').localeCompare(b.later_at||''));
@@ -1490,16 +1617,17 @@ function addExtra(day, name){ const info=exInfo(name); const d=curDate(); state.
 function newExerciseModal(done, muscle){ modal('New exercise', `<div class="form"><label>Name<input id="nName" autocapitalize="words"></label><div class="row"><label>Muscle<select id="nMuscle">${MUSCLES.map(x=>`<option ${x===muscle?'selected':''}>${x}</option>`).join('')}</select></label><label>Unit<select id="nUnit"><option>kg</option><option>lb</option></select></label></div></div>`, [{t:'Cancel'},{t:'Save',gold:true,fn:()=>{ const row={name:$('#nName').value.trim(),muscle:$('#nMuscle').value,unit:$('#nUnit').value}; if(!row.name) return; if(!state.exercises.some(e=>e.name===row.name)) state.exercises.push(row); persist(); enqueue({t:'ex.upsert',row}); done&&done(row.name); }}]); setTimeout(()=>$('#nName').focus(),100); }
 function savePlan(plan){ persist(); enqueue({t:'plan.upsert', row:plan}); }
 function setSwapToday(slot,name){ const d=curDate(); state.settings.swapsDay[d]=state.settings.swapsDay[d]||{}; state.settings.swapsDay[d][slot.key]=name; persist(); }
-function setDefault(slot,name){ const ref=planSlotRef(slot); if(!ref) return; const s=ref.slot; s.alts=[s.primary,...(s.alts||[])].filter((v,i,a)=>v && v!==name && a.indexOf(v)===i); s.primary=name; delete state.settings.swaps[slot.key]; for(const d in state.settings.swapsDay) delete state.settings.swapsDay[d][slot.key]; Object.assign(slot,{primary:s.primary, alts:[...s.alts]}); savePlan(ref.plan); }
+function setDefault(slot,name){ const ref=planSlotRef(slot); if(!ref) return; const s=ref.slot; state.settings.defPin=state.settings.defPin||{}; state.settings.defPin[slot.key]=1; s.alts=[s.primary,...(s.alts||[])].filter((v,i,a)=>v && v!==name && a.indexOf(v)===i); s.primary=name; delete state.settings.swaps[slot.key]; for(const d in state.settings.swapsDay) delete state.settings.swapsDay[d][slot.key]; Object.assign(slot,{primary:s.primary, alts:[...s.alts]}); savePlan(ref.plan); }
 function addAlt(slot,name){ const ref=planSlotRef(slot); if(!ref) return; const s=ref.slot; if(name!==s.primary && !(s.alts||[]).includes(name)){ s.alts=[...(s.alts||[]), name]; Object.assign(slot,{alts:[...s.alts]}); savePlan(ref.plan); } }
 function swapSheet(slot, day){
   if(!slot) return; const ref=planSlotRef(slot);
   const draw=()=>{
-    const cur=slotExercise(slot);
-    const opts=[slot.primary,...(slot.alts||[])].filter((v,i,a)=>v && a.indexOf(v)===i);
-    const others=state.exercises.filter(e=>e.muscle===slot.muscle && !opts.includes(e.name)).map(e=>e.name).sort();
-    $('#modalBody').innerHTML=`<div class="list">${opts.map(o=>`<div class="item click" data-pick="${esc(o)}"><div class="m"><div class="t">${esc(o)}${o===slot.primary?' <span class="prflag" style="background:var(--raised);color:var(--muted)">DEFAULT</span>':''}</div><div class="s">${(()=>{const b=exBest(o,exUnit(o));return b.set?'best '+fmtW(b.set.weight)+'×'+b.set.reps:'no history'})()}${o===cur?' · <span style="color:var(--gold)">today</span>':''}</div></div>${ref && o!==slot.primary?`<button class="btn sm" data-def="${esc(o)}">Make default</button>`:''}</div>`).join('')}</div>
-      ${others.length?`<label style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:block;margin:10px 0 6px">Any ${esc(slot.muscle)} exercise</label><select id="swapAny" style="width:100%"><option value="">— pick —</option>${others.map(o=>`<option>${esc(o)}</option>`).join('')}</select>`:''}
+    const cur=slotExercise(slot); const dk=(/^([^:]+):\d+$/.exec(slot.key||'')||[])[1]; const du=dk?dayUsage(dk):{}, au=allUsage(); const def=usualFor(slot)||slot.primary;
+    const opts=[slot.primary,...(slot.alts||[])].filter((v,i,a)=>v && a.indexOf(v)===i).sort((a,b)=>(b===def)-(a===def) || (au[b]||0)-(au[a]||0) || (du[b]||0)-(du[a]||0)); /* v10.2: the default, then most used (last 10 weeks) */
+    const others=state.exercises.filter(e=>e.muscle===slot.muscle && !opts.includes(e.name)).map(e=>e.name).sort((a,b)=>(au[b]||0)-(au[a]||0) || a.localeCompare(b));
+    const usedTx=o=>{ const a=au[o]||0; return a?`${a} day${a>1?"s":""} in 10 weeks`:''; };
+    $('#modalBody').innerHTML=`<div class="list">${opts.map(o=>`<div class="item click" data-pick="${esc(o)}"><div class="m"><div class="t">${esc(o)}${o===def?` <span class="prflag" style="background:var(--raised);color:var(--muted)">${def!==slot.primary?'DEFAULT · MOST USED':'DEFAULT'}</span>`:''}</div><div class="s">${(()=>{const b=exBest(o,exUnit(o));return b.set?'best '+fmtW(b.set.weight)+'×'+b.set.reps:'no history'})()}${usedTx(o)?' · '+usedTx(o):''}${o===cur?' · <span style="color:var(--gold)">today</span>':''}</div></div>${ref && o!==def?`<button class="btn sm" data-def="${esc(o)}">Make default</button>`:''}</div>`).join('')}</div>
+      ${others.length?`<label style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);display:block;margin:10px 0 6px">Any ${esc(slot.muscle)} exercise</label><select id="swapAny" style="width:100%"><option value="">— pick —</option>${others.map(o=>`<option value="${esc(o)}">${esc(o)}${au[o]?' · '+au[o]+'×':''}</option>`).join('')}</select>`:''}
       <div class="empty" style="padding:10px 0 0;text-align:left">Tap an exercise to use it today. <b>Make default</b> changes the plan from now on.</div>`;
     $$('#modalBody [data-pick]').forEach(el=>el.onclick=e=>{ if(e.target.closest('[data-def]')) return; setSwapToday(slot,el.dataset.pick); closeModal(); render(); });
     $$('#modalBody [data-def]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const n=b.dataset.def; setDefault(slot,n); setSwapToday(slot,n); toast(n+' is now the default'); closeModal(); render(); });
@@ -1540,7 +1668,15 @@ function setInvalid(w, r, unit){ const max=unit==='lb'?1100:500; if(!isFinite(w)
 let pad={day:null, slot:null, name:'', unit:'kg', rir:null, rpe:null, hard:false, side:null, wStep:5, target:null, why:''};
 // ± follows the number: a whole number moves 5, a half-plate number (22.5) moves 2.5.
 const stepFor = v => { const n=numIn(v)||0; return (n && Math.round(n*10)%10!==0) ? 2.5 : 5; };
-function stepForEx(name, unit, v){ const ws=[...new Set(exSets(name).filter(x=>x.unit===unit && +x.weight>0).map(x=>+x.weight))]; if(ws.length>=3){ for(const st of [5,2.5,2]){ const fit=ws.filter(w=>{ const q=w/st; return Math.abs(q-Math.round(q))<1e-6; }).length; if(fit/ws.length>=0.9) return st; } const srt=ws.sort((a,b)=>a-b); const d=Math.min(...srt.slice(1).map((w,i)=>w-srt[i]).filter(x=>x>0.01)); if(isFinite(d) && d>0) return Math.round(d*100)/100; } return stepFor(v); }
+/* v10.2 (his report 2026-12-01: "some of them should be 1 or 2.5 or 5 but they increment in 10 or so"): the step is always one of 1 / 2 / 2.5 / 5.
+   Fit = the biggest step every weight he has used sits on (one stray entry forgiven from 6 weights up); the old smallest-gap fallback (0.5, 3, 4...) is gone.
+   The weight on screen must sit on the step too (22.5 can't step by 5). The chip next to kg overrides it per exercise + unit, saved in settings.wsteps. */
+const STEP_OPTS=[1,2,2.5,5];
+const onStep=(w,st)=>Math.abs(w/st-Math.round(w/st))<1e-6;
+function stepFit(ws){ const n=ws.length; if(!n) return 0; const slack=n>=6?1:0; for(const st of [5,2.5,2,1]){ if(ws.filter(w=>!onStep(w,st)).length<=slack) return st; } return 1; }
+function stepAuto(name, unit, v){ const ws=[...new Set(exSets(name).filter(x=>x.unit===unit && +x.weight>0).map(x=>+x.weight))]; let st=ws.length?stepFit(ws):(/dumb|\bdb\b/i.test(name)?(unit==='lb'?5:2):5); const cur=numIn(v); if(cur>0){ while(st>1 && !onStep(cur,st)) st=STEP_OPTS[STEP_OPTS.indexOf(st)-1]; } return st; }
+function stepForEx(name, unit, v){ const own=(state.settings.wsteps||{})[name+'|'+unit]; return own || stepAuto(name, unit, v); }
+function renderStep(){ const b=$('#padStep'); if(!b) return; const own=(state.settings.wsteps||{})[pad.name+'|'+pad.unit]; b.textContent='± '+fmtW(pad.wStep); b.classList.toggle('own', !!own); }
 function padTarget(){ const D=curDate(); const mine=daySets(D).filter(s=>s.exercise===pad.name); const t=targetFor(pad.slot,pad.name,pad.unit,D); pad.target=targetSet(t, mine.length); pad.why=t?t.why:''; }
 function openPad(day, slot){
   if(!slot) return;
@@ -1557,7 +1693,7 @@ function openPad(day, slot){
   $('#padW').value = lastMine ? fmtW(lastMine.weight) : ts ? fmtW(ts.w) : (prevSet&&prevSet.unit===unit?fmtW(prevSet.weight):'');
   $('#padR').value = lastMine ? lastMine.reps : ts ? ts.r : (prevSet?prevSet.reps:'');
   $('#padNote').value=''; $('#padP').value=''; $$('#pad [data-pstep]').forEach(b=>{ b.onpointerdown=e=>e.preventDefault(); b.onclick=()=>{ const v=Math.max(0,(+$('#padP').value||0)+(+b.dataset.pstep)); $('#padP').value=v||''; }; });
-  pad.wStep=stepForEx(name, unit, $('#padW').value);
+  pad.wStep=stepForEx(name, unit, $('#padW').value); renderStep();
   renderRir(); updateHint();
   if(!$('#pad').classList.contains('open')) pushLayer('pad', ()=>{ $('#pad').classList.remove('open'); document.activeElement&&document.activeElement.blur(); });
   $('#pad').classList.add('open'); setTimeout(()=>{ $('#padW').focus(); $('#padW').select(); },60);
@@ -1586,11 +1722,13 @@ function updateHint(){
 }
 // the keypad never closes: steppers, chips and pad buttons refuse focus
 ['#padW','#padR'].forEach(sel=>{ const i=$(sel); i.onfocus=()=>setTimeout(()=>i.select(),0); i.onclick=()=>i.select(); });
-$('#padW').oninput=()=>{ pad.wStep=stepForEx(pad.name, pad.unit, $('#padW').value); updateHint(); };
+$('#padW').oninput=()=>{ pad.wStep=stepForEx(pad.name, pad.unit, $('#padW').value); renderStep(); updateHint(); };
+$('#padStep').onpointerdown=e=>e.preventDefault();
+$('#padStep').onclick=()=>{ const W=state.settings.wsteps=state.settings.wsteps||{}; const k=pad.name+'|'+pad.unit; const i=STEP_OPTS.indexOf(pad.wStep); const nx=STEP_OPTS[(i+1)%STEP_OPTS.length]; W[k]=nx; pad.wStep=nx; persist(); renderStep(); toast(pad.name+': ± '+fmtW(nx)+' '+pad.unit+' from now on'); };
 $('#padR').oninput=updateHint;
 $$('#pad .step').forEach(b=>{ b.onpointerdown=e=>e.preventDefault(); b.onclick=()=>{ if(b.dataset.step){ const i=$('#padW'); i.value=fmtW(Math.max(0,(numIn(i.value)||0)+pad.wStep*(+b.dataset.step))); } else { const i=$('#padR'); i.value=Math.max(0,(+i.value||0)+(+b.dataset.rstep)); } updateHint(); }; });
 $('#padUnit').onpointerdown=e=>e.preventDefault();
-$('#padUnit').onclick=()=>{ pad.unit=pad.unit==='kg'?'lb':'kg'; state.settings.units[pad.name]=pad.unit; persist(); renderUnit(); padTarget(); updateHint(); render(); };
+$('#padUnit').onclick=()=>{ pad.unit=pad.unit==='kg'?'lb':'kg'; state.settings.units[pad.name]=pad.unit; persist(); renderUnit(); pad.wStep=stepForEx(pad.name, pad.unit, $('#padW').value); renderStep(); padTarget(); updateHint(); render(); };
 $('#rirLbl').onpointerdown=e=>e.preventDefault();
 $('#rirLbl').onclick=()=>{ state.settings.mode=(state.settings.mode||'rir')==='rir'?'rpe':'rir'; persist(); renderRir(); };
 $('#padNote').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#padLog').click(); } };
@@ -1810,6 +1948,7 @@ function openPage(kind, arg, replace){
   renderPage(kind, arg);
 }
 function renderPage(kind, arg){
+  if(DOC_FLUSH){ const f=DOC_FLUSH; DOC_FLUSH=null; try{ f(); }catch(e){ console.warn('doc flush',e); } }
   const P=$('#page'), B=$('#pageBody'), T=$('#pageTitle'), A=$('#pageAct'); A.onclick=null; A.className='act hidden'; B.dataset.view=''; $('#chatFab').classList.add('hidden');
   if(kind==='history') pageHistory(B,T,A);
   else if(kind==='muscle') pageMuscle(B,T,A,arg);
@@ -1820,6 +1959,8 @@ function renderPage(kind, arg){
   else if(kind==='notes') pageNotes(B,T,A);
   else if(kind==='journal') pageJournal(B,T,A);
   else if(kind==='later') pageLater(B,T,A);
+  else if(kind==='docs') pageDocs(B,T,A);
+  else if(kind==='doc') pageDoc(B,T,A,arg);
   else if(kind==='speak') pageSpeak(B,T,A);
   else if(kind==='sent') pageSent(B,T,A);
   else if(kind==='diet') pageDiet(B,T,A);

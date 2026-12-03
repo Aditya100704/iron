@@ -409,7 +409,7 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
 .dcard .meta .prog{color:var(--green)}
 .doc .doctitle{width:100%;background:none;border:0;border-radius:0;border-bottom:1px solid var(--line);min-height:0;font-size:22px;font-weight:800;padding:4px 0 10px;margin-bottom:8px}
 .doc .doctitle:focus{border-bottom-color:var(--gold)}
-.docblocks{min-height:40vh;padding-bottom:96px}
+.docblocks{min-height:40vh;padding-bottom:140px}
 .docblocks textarea.dp{display:block;width:100%;background:none;border:0;border-radius:0;resize:none;min-height:32px;font-size:16px;line-height:1.5;padding:4px 0;overflow:hidden}
 .dc{display:flex;align-items:flex-start;gap:11px;padding:2px 0}
 .dc .dbox{flex:0 0 22px;width:22px;height:22px;margin-top:6px;border-radius:7px;border:2px solid var(--line2);display:grid;place-items:center;transition:background .15s,border-color .15s}
@@ -1300,13 +1300,16 @@ function pageSpeak(B,T,A){ if(T) T.textContent='Read aloud'; if(A){ A.textConten
     const text=spkStrip(ta.value).trim(); if(!text){ toast('Nothing to read'); return; } spkStop(); SPK.chunks=spkChunks(text); spkPlayFrom(0); };
   $('#spkStopB').onclick=spkStop; spkPaint(); }
 /* v9.4: "For later": tasks and notes that matter but not now. Out of the open count and the main list; ticked or sent back from here */
-/* ================= DOCS (v10.2-10.4, his asks 2026-12-01) =================
+/* ================= DOCS (v10.2-10.5, his asks 2026-12-01/04) =================
    ⋯ → Docs. Each doc = a title + blocks {t:'p' text | 'c' checkbox | 'b' bullet, x, d done, i indent 0-5, s size -1 small / 0 normal / 1 large / 2 heading}.
    Checklist button: current line(s) → checkboxes (bullet → checkbox, checkbox → text). Typing "- " starts a bullet list, "[] " a checklist.
    In a list: Enter = next item, Enter on an empty item = outdent, then back to text; Backspace at the start = outdent, then text.
    Tab / Shift+Tab (or the ⇥ ⇤ buttons) indent like Google Docs. Aa cycles the size of the current or selected lines; A− / A+ zoom the whole doc (per device).
    Stored in settings key 'docs' (per-doc newest-wins merge, deletes kept as tombstones), never in 'tasks'. */
-let DOC_FLUSH=null;
+let DOC_FLUSH=null, DOC_REVEAL=null;
+// the keyboard opening or closing resizes the viewport: keep the caret line in view (v10.5)
+if(window.visualViewport) window.visualViewport.addEventListener('resize', ()=>{ if(DOC_REVEAL) DOC_REVEAL(); });
+window.addEventListener('resize', ()=>{ if(DOC_REVEAL) DOC_REVEAL(); });
 const DOC_SIZES={'-1':14,'0':16,'1':20,'2':26}, DOC_SIZE_NAME={'-1':'Small','0':'Normal','1':'Large','2':'Heading'}, DOC_SCALES=[0.85,1,1.15,1.3,1.5,1.75];
 function docsList(all){ return (state.docs.items||[]).filter(d=>all || !d.deleted); }
 function docById(id){ return (state.docs.items||[]).find(d=>d.id===id); }
@@ -1339,7 +1342,19 @@ function pageDoc(B,T,A,id){
   const later=()=>{ clearTimeout(timer); timer=setTimeout(commit, 700); };
   DOC_FLUSH=commit;
   const fit=ta=>{ ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; };
-  const caretTo=(el,pos)=>{ el.focus(); try{ const p=pos==null?el.value.length:Math.min(pos, el.value.length); el.setSelectionRange(p,p); }catch(e){} };
+  // v10.5 (his ask 2026-12-04): typing near the bottom auto-scrolls, so the caret line always sits above the toolbar and the keyboard.
+  const caretY=ta=>{ const cs=getComputedStyle(ta), m=document.createElement('div');
+    ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','paddingTop','paddingLeft','paddingRight','borderTopWidth','borderLeftWidth','borderRightWidth','boxSizing'].forEach(k=>m.style[k]=cs[k]);
+    Object.assign(m.style,{position:'absolute',visibility:'hidden',top:'0',left:'-9999px',width:ta.clientWidth+'px',whiteSpace:'pre-wrap',wordWrap:'break-word',overflowWrap:'break-word'});
+    const p=ta.selectionEnd==null?ta.value.length:ta.selectionEnd; m.textContent=ta.value.slice(0,p); const mk=document.createElement('span'); mk.textContent='​'; m.appendChild(mk); document.body.appendChild(m);
+    const y=mk.offsetTop, h=mk.offsetHeight||parseFloat(cs.lineHeight)||20; m.remove(); const r=ta.getBoundingClientRect(); return {top:r.top+y, bottom:r.top+y+h}; };
+  const reveal=ta=>{ if(!ta || !ta.isConnected || document.activeElement!==ta) return; const P=$('#page'); if(!P) return;
+    const vv=window.visualViewport, vb=vv?vv.offsetTop+vv.height:window.innerHeight; const bar=document.querySelector('.docbar'); const bt=bar?bar.getBoundingClientRect().top:vb;
+    const limit=Math.min(vb, bt)-18, head=(document.querySelector('#page .bar')||{getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom+8;
+    const c=caretY(ta); if(c.bottom>limit) P.scrollTop+=c.bottom-limit; else if(c.top<head) P.scrollTop-=head-c.top; };
+  const revealSoon=ta=>{ requestAnimationFrame(()=>reveal(ta)); setTimeout(()=>reveal(ta),320); };
+  const caretTo=(el,pos)=>{ el.focus(); try{ const p=pos==null?el.value.length:Math.min(pos, el.value.length); el.setSelectionRange(p,p); }catch(e){} revealSoon(el); };
+  DOC_REVEAL=()=>{ const a=document.activeElement; if(a && box.isConnected && box.contains(a)) revealSoon(a); };
   const rowOf=el=>el && (el.closest('.dc')||el);
   const chkLabel=()=>{ const r=lastB && box.contains(lastB) ? rowOf(lastB) : null; const inC=!!(r && r.classList.contains('dc') && (r.dataset.t||'c')==='c'); $('#docChk').classList.toggle('on', inC); $('#docChkT').textContent=inC?'Text':'Checklist'; };
   // paint: rebuild from a model (adjacent text blocks with the same indent + size merge), then put the caret in block fi at offset fo.
@@ -1382,15 +1397,15 @@ function pageDoc(B,T,A,id){
   const isTab=e=>e.key==='Tab'||e.keyCode===9;
   const bind=()=>{
     box.querySelectorAll('textarea.dp').forEach(ta=>{
-      ta.oninput=()=>{ if(listStart(ta)) return; fit(ta); later(); }; ta.onfocus=()=>{ lastB=ta; chkLabel(); };
+      ta.oninput=()=>{ if(listStart(ta)) return; fit(ta); later(); reveal(ta); }; ta.onfocus=()=>{ lastB=ta; chkLabel(); revealSoon(ta); }; ta.onclick=ta.onkeyup=()=>reveal(ta);
       ta.onkeydown=e=>{ if(isTab(e)){ e.preventDefault(); indent(ta, e.shiftKey?-1:1); return; }
         if((e.key==='Backspace'||e.keyCode===8) && ta.selectionStart===0 && ta.selectionEnd===0 && +ta.dataset.i>0){ e.preventDefault(); indent(ta,-1); } };
     });
     box.querySelectorAll('.dc').forEach(row=>{ const inp=row.querySelector('.dcx'), bx=row.querySelector('.dbox');
       if(bx){ bx.onpointerdown=e=>e.preventDefault(); bx.onclick=()=>{ row.classList.toggle('done'); commit(); }; }
       // an item is a one-row textarea, so the phone keyboard shows Enter (not Next). Last resort: a newline that still lands in the text = Enter there.
-      inp.oninput=()=>{ const k=inp.value.indexOf('\n'); if(k>=0){ inp.value=inp.value.replace(/\n/g,''); try{ inp.setSelectionRange(k,k); }catch(e){} onEnter(inp,row); return; } fit(inp); later(); };
-      inp.onfocus=()=>{ lastB=inp; chkLabel(); };
+      inp.oninput=()=>{ const k=inp.value.indexOf('\n'); if(k>=0){ inp.value=inp.value.replace(/\n/g,''); try{ inp.setSelectionRange(k,k); }catch(e){} onEnter(inp,row); return; } fit(inp); later(); reveal(inp); };
+      inp.onfocus=()=>{ lastB=inp; chkLabel(); revealSoon(inp); }; inp.onclick=inp.onkeyup=()=>reveal(inp);
       inp.onkeydown=e=>{ if(isTab(e)){ e.preventDefault(); indent(inp, e.shiftKey?-1:1); return; }
         if(e.key==='Enter'||e.keyCode===13){ e.preventDefault(); onEnter(inp,row); return; }
         if((e.key==='Backspace'||e.keyCode===8) && inp.selectionStart===0 && inp.selectionEnd===0){ e.preventDefault(); const M=read(), i=idxOf(row); const b=M[i]; if(b.i){ b.i=clampI(b.i-1); } else { M[i]={t:'p',x:b.x,s:b.s}; } paint(M,i,0); later(); } };

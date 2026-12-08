@@ -666,7 +666,7 @@ async function fullSync(){
       api.get("meals?select=id,date,slot,item,kcal,protein,qty,note,created_at&order=date.desc,created_at.asc&limit=1500"),
       api.get("body_metrics?select=date,weight,waist_above,waist_at,note&order=date.desc&limit=400"),
     ]);
-    state.exercises = ex; state.workouts = wo; state.notes = notes; applyPending('wo', state.workouts);
+    state.exercises = ex; renamePendingEx(); state.workouts = wo; state.notes = notes; applyPending('wo', state.workouts);
     const pendingRec=new Set(state.queue.filter(op=>op.t==='rec.insert').map(op=>op.row.id)); state.recovery = rec.concat((state.recovery||[]).filter(r=>pendingRec.has(r.id) && !rec.some(x=>x.id===r.id)));
     const volRow=vol.find(r=>r.key==='volume'); if(volRow && volRow.value) state.volume = volRow.value;
     const lRow=vol.find(r=>r.key==='vlog'); if(lRow && lRow.value && (lRow.value.sessions||[]).length>=((state.settings.vlog||{}).sessions||[]).length) state.settings.vlog=lRow.value;
@@ -701,6 +701,7 @@ async function flushOp(op){
   else if(op.t==='plan.upsert') await api.post('plans',[op.row],'resolution=merge-duplicates,return=minimal');
   else if(op.t==='plan.delete') await api.del('plans','id=eq.'+op.id);
   else if(op.t==='ex.upsert') await api.post('exercises',[op.row],'resolution=merge-duplicates,return=minimal');
+  else if(op.t==='ex.rename'){ /* v10.6: move every set to the new name, then archive the old row (the new row is upserted by the op before this one) */ await api.patch('sets','exercise=eq.'+encodeURIComponent(op.from), {exercise:op.to}); await api.patch('exercises','name=eq.'+encodeURIComponent(op.from), {archived:true}); }
   else if(op.t==='photo.insert') await api.post('photos',[op.row]);
   else if(op.t==='photo.delete') await api.del('photos','id=eq.'+op.id);
   else if(op.t==='rec.insert') await api.post('recovery',[op.row]);
@@ -734,7 +735,7 @@ async function sendSyncReport(){ const err=LS.get('syncErr',null); const head=st
   try{ await api.post('inbox',[{kind:'text', text:JSON.stringify(rep,null,1), note:'sync report'}]); toast('Sync report sent to the coach'); }catch(e){ toast('Could not send the report: '+String(e&&e.message||e).slice(0,80), true); } }
 function queueStatus(){ setStatus(state.queue.length?(state.online?'busy':'off'):'ok', state.queue.length?state.queue.length+' pending':'synced'); }
 // v8.9: re-apply local changes (still queued, or made while fullSync was downloading) on top of a fresh server list, so a sync never resurrects a deleted set or reverts an edit
-function applyPending(kind, list){ const ops=[...new Set([...(state.syncOps||[]), ...state.queue])]; for(const op of ops){ if(op.t===kind+'.delete'){ const i=list.findIndex(x=>x.id===op.id); if(i>=0) list.splice(i,1); } else if(op.t===kind+'.update'){ const x=list.find(y=>y.id===op.id); if(x) Object.assign(x, op.body); } else if(op.t===kind+'.insert' && !list.some(x=>x.id===op.row.id) && !ops.some(o=>o.t===kind+'.delete' && o.id===op.row.id)) list.push(kind==='set'?{...op.row,_local:true}:{...op.row}); } return list; }
+function applyPending(kind, list){ const ops=[...new Set([...(state.syncOps||[]), ...state.queue])]; for(const op of ops){ if(op.t==='ex.rename'){ if(kind==='set') list.forEach(x=>{ if(x.exercise===op.from) x.exercise=op.to; }); continue; } if(op.t===kind+'.delete'){ const i=list.findIndex(x=>x.id===op.id); if(i>=0) list.splice(i,1); } else if(op.t===kind+'.update'){ const x=list.find(y=>y.id===op.id); if(x) Object.assign(x, op.body); } else if(op.t===kind+'.insert' && !list.some(x=>x.id===op.row.id) && !ops.some(o=>o.t===kind+'.delete' && o.id===op.row.id)) list.push(kind==='set'?{...op.row,_local:true}:{...op.row}); } return list; }
 function enqueue(op){ state.queue.push(op); if(state.syncOps) state.syncOps.push(op); persist(); if(state.online) flushQueue().then(queueStatus); else setStatus('off', state.queue.length+' pending'); }
 window.addEventListener('online',()=>{state.online=true; fullSync();});
 /* v9.1: anything still waiting is retried every 30 s and whenever the app comes back to the screen, not only when the next set is logged */
@@ -769,6 +770,47 @@ const lowConf = (reps, rir) => +reps>15 && rir!=null && +rir>=3;
 function topWeights(best, n){ return Object.keys(best.repsAt).map(k=>({w:+k, k, r:best.repsAt[k]})).sort((a,b)=>b.w-a.w).slice(0,n||3); }
 const twLabel=t=>(t.w?t.k:'BW')+'×'+t.r;
 function exBest(name, unit, excludeId){ let best={e1:0,w:0,set:null,repsAt:{},bw:0,bwSet:null}; for(const s of exSets(name)){ if(excludeId && s.id===excludeId) continue; if(lowConf(s.reps,s.rir)) continue; if(!+s.weight && +s.reps>best.bw){ best.bw=+s.reps; best.bwSet=s; } if(s.unit!==unit) continue; const w=+s.weight, r=+s.reps; const e=e1x(name,w,r,unit,s.date); if(e>best.e1 || (e===best.e1 && best.set && r>+best.set.reps)){best.e1=e;best.set=s;} if(w>best.w) best.w=w; const k=fmtW(w); if(!(k in best.repsAt)||r>best.repsAt[k]) best.repsAt[k]=r; } return best; }
+/* ---- v10.6 (his order 12-08): rename an exercise everywhere + RPE calculator ---- */
+function deepRen(o,a,b){ if(Array.isArray(o)) return o.map(x=>deepRen(x,a,b)); if(o&&typeof o==='object'){ const r={}; for(const k of Object.keys(o)) r[k===a?b:k]=deepRen(o[k],a,b); return r; } return o===a?b:o; }
+function renamePendingEx(){ const ops=[...new Set([...(state.syncOps||[]), ...state.queue])].filter(op=>op.t==='ex.rename'); for(const op of ops){ const old=state.exercises.find(e=>e.name===op.from); if(old) old.archived=true; if(!state.exercises.some(e=>e.name===op.to) && op.row) state.exercises.push({...op.row, archived:false}); } }
+const REN_SKIP=['vlog','vision','tasks','docs'], REN_SYNC=['unilateral','secondary','restEx','weekday'];
+function renameExercise(from, to){
+  to=(to||'').replace(/\s+/g,' ').trim(); if(!to || to===from) return false;
+  if(state.exercises.some(e=>e.name.toLowerCase()===to.toLowerCase() && e.name!==from)){ toast('That name is already used'); return false; }
+  const info=exInfo(from); const row={name:to, muscle:info.muscle||'Other', unit:exUnit(from), aliases:[from]};
+  state.sets.forEach(x=>{ if(x.exercise===from) x.exercise=to; });
+  state.queue.forEach(op=>{ if(op.row && op.row.exercise===from) op.row.exercise=to; });
+  const old=state.exercises.find(e=>e.name===from); if(old) old.archived=true; const ex=state.exercises.find(e=>e.name===to); if(ex){ Object.assign(ex,row,{archived:false}); } else state.exercises.push({...row, archived:false});
+  const ch=[]; for(const k of Object.keys(state.settings)){ if(REN_SKIP.includes(k)) continue; const a=JSON.stringify(state.settings[k]); const v=deepRen(state.settings[k],from,to); if(JSON.stringify(v)!==a){ state.settings[k]=v; ch.push(k); } }
+  if(state.volume){ const a=JSON.stringify(state.volume); const v=deepRen(state.volume,from,to); if(JSON.stringify(v)!==a){ state.volume=v; ch.push('volume'); } }
+  const plans=[]; state.plans.forEach(p=>{ const a=JSON.stringify(p.data); const v=deepRen(p.data,from,to); if(JSON.stringify(v)!==a){ p.data=v; plans.push(p); } });
+  const wos=[]; state.workouts.forEach(w=>{ if(!w.note) return; let n; try{ n=JSON.parse(w.note); }catch(e){ return; } if(n && typeof n==='object' && from in n){ n[to]=n[from]; delete n[from]; w.note=JSON.stringify(n); wos.push(w); } });
+  if(state.session && state.session.notes && from in state.session.notes){ state.session.notes[to]=state.session.notes[from]; delete state.session.notes[from]; }
+  if(pad && pad.name===from) pad.name=to;
+  persist();
+  enqueue({t:'ex.upsert', row}); enqueue({t:'ex.rename', from, to, row});
+  plans.forEach(p=>enqueue({t:'plan.upsert', row:p})); wos.forEach(w=>enqueue({t:'wo.update', id:w.id, body:{note:w.note}}));
+  ch.forEach(k=>{ if(k==='volume') enqueue({t:'setting.upsert', row:{key:'volume', value:state.volume}}); else if(REN_SYNC.includes(k)) enqueue({t:'setting.upsert', row:{key:k, value:state.settings[k]}}); });
+  return to;
+}
+function renameExModal(name, done){ modal('Edit name', `<div class="form"><label>Exercise name<input id="renName" autocapitalize="words" value="${esc(name)}"></label><div class="empty" style="text-align:left;padding:4px 0;color:var(--muted)">All ${exSets(name).length} logged sets, your plans and settings move to the new name. Nothing is lost.</div></div>`, [{t:'Cancel'},{t:'Save',gold:true,fn:()=>{ const to=renameExercise(name, $('#renName').value); if(to){ toast('Renamed'); done&&done(to); } }}]); setTimeout(()=>{ const i=$('#renName'); if(i){ i.focus(); i.select(); } },100); }
+/* RPE calculator. Epley, same as the e1RM tile: e1 = w*(1+r/30), so reps to failure at w = 30*(e1/w-1). Reference = last session or best ever; logged RIR/RPE on that set is used when present, else the set is taken as all-out. */
+function rpeRef(name, unit, which){ const xs=exSets(name).filter(x=>x.unit===unit && +x.weight>0 && !lowConf(x.reps,x.rir)); if(!xs.length) return null; let pool=xs; if(which==='last'){ const d=xs.map(x=>x.date).sort().pop(); pool=xs.filter(x=>x.date===d); } let best=null; for(const x of pool){ const rir=x.rir!=null?+x.rir:(x.rpe!=null?Math.max(0,10-x.rpe):null); const shown=+x.weight*(1+Math.min(+x.reps,12)/30); const tru=+x.weight*(1+(Math.min(+x.reps,12)+(rir||0))/30); if(!best || tru>best.tru) best={set:x, rir, shown, tru}; } if(best) best.work=pool.slice().sort((a,b)=>(a.set_no||0)-(b.set_no||0)||(a.created_at||'').localeCompare(b.created_at||'')).pop(); return best; }
+function rpeCalc(w, rpe, ref){ if(!(w>0) || !ref) return null; const fail=30*(ref.tru/w-1); const atRpe=Math.floor(fail-(10-rpe)+1e-9); const match=Math.max(1,Math.ceil(30*(ref.shown/w-1)-1e-6)); return {fail, atRpe, match, beat:match+1, loose:fail>12}; }
+let RPE_UI={ref:'last', rpe:8, w:{}};
+function rpeBox(name, unit){ if(isBWEx(name)) return ''; const r=rpeRef(name,unit,'last'); if(!r) return ''; const w=RPE_UI.w[name]!=null?RPE_UI.w[name]:+r.work.weight; return `<div class="section" id="rpeBox"><h4>RPE calculator · reps for a weight</h4>
+  <div class="segs" id="rpeRefSeg"><button data-rr="last" class="${RPE_UI.ref==='last'?'on':''}">vs last session</button><button data-rr="best" class="${RPE_UI.ref==='best'?'on':''}">vs best ever</button></div>
+  <div class="form"><div class="row"><label>Weight (${unit})<input id="rpeW" type="number" inputmode="decimal" step="0.5" value="${fmtW(w)}"></label><label>Target RPE<select id="rpeR">${[6,6.5,7,7.5,8,8.5,9,9.5,10].map(v=>`<option ${v===RPE_UI.rpe?'selected':''}>${v}</option>`).join('')}</select></label></div></div>
+  <div id="rpeOut"></div></div>`; }
+function rpeWire(name, unit){ const box=$('#rpeBox'); if(!box) return; const out=()=>{ const w=+$('#rpeW').value; RPE_UI.w[name]=$('#rpeW').value===''?null:w; RPE_UI.rpe=+$('#rpeR').value; const ref=rpeRef(name,unit,RPE_UI.ref); const c=rpeCalc(w,RPE_UI.rpe,ref); const O=$('#rpeOut'); if(!c){ O.innerHTML='<div class="empty">Enter a weight.</div>'; return; }
+    const rs=ref.set; const src=`${RPE_UI.ref==='last'?'Last session':'Best ever'} ${rs.date.slice(5)}: ${fmtW(rs.weight)}×${rs.reps}${ref.rir!=null?' @RIR '+ref.rir:''} · e1RM ${Math.round(ref.shown*10)/10}`;
+    const tile=(k,v,sub,gold)=>`<div class="tile${gold?' t3first':''}"><div class="k">${k}</div><div class="v">${v}<small>${sub}</small></div></div>`;
+    O.innerHTML = (c.atRpe<1 ? `<div class="empty" style="text-align:left;color:#ff5c8a">${fmtW(w)} ${unit} is too heavy for RPE ${RPE_UI.rpe}: even 1 rep leaves fewer than ${10-RPE_UI.rpe} in the tank. Go lighter.</div>` : '')
+      + `<div class="kv">${tile('RPE '+RPE_UI.rpe, c.atRpe>=1?'×'+c.atRpe:'—','reps',true)}${tile('Match it', '×'+c.match,'reps')}${tile('Beat it','×'+c.beat,'reps')}</div>`
+      + `<div class="empty" style="text-align:left;padding:6px 2px;color:var(--muted);font-size:12px;line-height:1.5">${src}.<br>RPE ${RPE_UI.rpe} = ${10-RPE_UI.rpe} reps left in the tank. Match = the reps at ${fmtW(w)} ${unit} that equal that e1RM; at a lighter weight that set is close to all-out. Beat = one more.${ref.rir==null?'<br>That set has no RIR logged, so it counts as all-out: the RPE number is on the safe side.':''}${c.loose?'<br>Above 12 reps the estimate gets loose: treat it as a range.':''}</div>`; };
+  $('#rpeW').oninput=out; $('#rpeR').onchange=out;
+  $$('#rpeRefSeg button').forEach(b=>b.onclick=()=>{ RPE_UI.ref=b.dataset.rr; $$('#rpeRefSeg button').forEach(x=>x.classList.toggle('on',x===b)); out(); });
+  out(); }
 // FitNotes-style PR: e1RM best, OR heaviest weight ever, OR most reps ever at a weight lifted before.
 function prKind(name, unit, w, r, excludeId, rir){ if(lowConf(r,rir)) return null; const b=exBest(name,unit,excludeId); if(!r) return null; if(!w){ if(!b.bwSet) return 'first'; return r>b.bw ? 'bwreps' : null; } if(!b.set) return 'first'; const e=e1x(name,w,r,unit,todayISO()); if(e>b.e1) return 'e1rm'; if(w>b.w) return (isBWEx(name) && !(b.w>0)) ? 'first' : 'weight'; /* v9.5: first time with added weight on a bodyweight lift is a first, not a record */ if(w>=0.7*b.w && !exSets(name).some(s=>s.unit===unit && !(excludeId && s.id===excludeId) && !lowConf(s.reps,s.rir) && +s.weight>=w && +s.reps>=r)) return 'reps'; return null; }
 function repsBeaten(name, unit, w, excludeId){ let m=0; for(const s of exSets(name)){ if(s.unit!==unit || (excludeId && s.id===excludeId) || lowConf(s.reps,s.rir)) continue; if(+s.weight>=w && +s.reps>m) m=+s.reps; } return m; }
@@ -2057,15 +2099,18 @@ function pageWorkout(B,T,A,date){
 }
 function pageExHist(B,T,A,name){
   T.textContent=name; const unit=exUnit(name);
+  A.textContent='Edit name'; A.className='act ghost'; A.onclick=()=>renameExModal(name, to=>{ const L=[...LAYERS].reverse().find(l=>l.kind==='page'); if(L && L.data && L.data.arg===name) L.data.arg=to; pageExHist(B,T,A,to); try{ render(); }catch(e){} });
   const sess=exLastSessions(name,80); const best=exBest(name,unit);
   B.innerHTML = `<div class="kv"><div class="tile"><div class="k">Best e1RM</div><div class="v">${best.e1||'—'}<small>${unit}</small></div></div><div class="tile"><div class="k">Heaviest</div><div class="v">${best.w||'—'}<small>${unit}</small></div></div>${best.bwSet?`<div class="tile"><div class="k">Best reps</div><div class="v">${best.bw}<small>BW</small></div></div>`:''}<div class="tile"><div class="k">Sessions</div><div class="v">${sess.length}</div></div>${(()=>{ const r=avgRest(name); return r?`<div class="tile"><div class="k">Typical rest</div><div class="v" style="font-size:18px">${fmtDur(r.median)}<small>${r.n} sets</small></div></div>`:''; })()}</div>
     ${topWeights(best).length?`<div class="section"><h4>Top 3 weights · your rep record at each</h4><div class="kv">${topWeights(best).map((t,i)=>`<div class="tile${i?'':' t3first'}"><div class="k">${t.w?t.k+' '+unit:'Bodyweight'}</div><div class="v">×${t.r}<small>reps</small></div></div>`).join('')}</div></div>`:''}
+    ${rpeBox(name, unit)}
     <div class="chartbox"><div class="cap"><span>e1RM per session</span><span>${unit}</span></div><canvas id="exChart"></canvas></div>
     <div class="section"><h4>Rep records by weight</h4><div class="last" style="padding:0 0 8px">${Object.keys(best.repsAt).sort((a,b)=>+b-+a).slice(0,10).map(k=>`<span class="chip">${k}×${best.repsAt[k]}</span>`).join('')||'<span class="chip">—</span>'}</div></div>
     <div class="list">${sess.map(s=>`<div class="item click" data-d="${s.date}"><div class="m"><div class="t">${s.date}</div><div class="s num">${s.sets.map(x=>fmtW(x.weight)+'×'+x.reps+(x.rir!=null?'@'+x.rir:'')).join(' · ')}</div></div><div class="v">${Math.max(...s.sets.map(x=>e1x(name,+x.weight,+x.reps,x.unit,x.date)))||('×'+Math.max(...s.sets.map(x=>+x.reps)))}</div></div>`).join('')}</div>`;
   $$('#pageBody [data-d]').forEach(el=>el.onclick=()=>openPage('workout', el.dataset.d));
   const pts=sess.slice().reverse().filter(s=>s.sets.some(x=>x.unit===unit)).map(s=>({x:s.date, y:Math.max(...s.sets.filter(x=>x.unit===unit).map(x=>e1x(name,+x.weight,+x.reps,x.unit,x.date)))}));
   lineChart('exChart', pts.map(p=>p.x.slice(2)), pts.map(p=>p.y), 'e1RM');
+  rpeWire(name, unit);
 }
 
 /* ---- charts ---- */

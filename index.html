@@ -1525,6 +1525,10 @@ function pageJournal(B,T,A){
    re-schedules, skipping any slot in the past and, for until:'weight' reminders, every slot on a day that already has a weight.
    remSync runs on launch, on resume, after every download and after every weight save. Rest/PR notifications use ids 1-2; reminders 5000-8999. */
 const REM_BASE=5000, REM_DAYS=21, REM_DAYN=['S','M','T','W','T','F','S'];
+/* v11.0 (his ask #635: "maximize the use of the notification panel, if 3 lines can fit make it 3 lines"): title + a two-line body, full text when expanded */
+const REM_WEIGHT_BODY='Step on the scale now, before food or water. Tap here, type the number, done in ten seconds.';
+const REM_WEIGHT_BODY2='Still no weight logged today. Ten seconds: step on the scale, tap here, type it in.';
+function remBody(r, slot){ const b=(r.body!=null && r.body!=='') ? r.body : (r.id==='weight' ? REM_WEIGHT_BODY : ''); if(slot>0 && r.until==='weight') return (r.body2!=null && r.body2!=='') ? r.body2 : (r.id==='weight' || !b ? REM_WEIGHT_BODY2 : b); return b; }
 function remDefault(){ return {updated:0, items:[{id:'weight', title:'Weight measurement', times:['10:00','12:00'], days:[0,1,2,3,4,5,6], until:'weight', on:true}]}; }
 function remData(){ const d=LS.get('reminders', null); return (d && Array.isArray(d.items)) ? d : remDefault(); }
 function remSave(d){ d.updated=Date.now(); LS.set('reminders', d); enqueue({t:'setting.upsert', row:{key:'reminders', value:d}}); remSync(); }
@@ -1535,7 +1539,7 @@ function remSlots(now){ /* every slot that should be pending right now: [{id, at
   items.slice(0,40).forEach((r,i)=>{ if(!r.on) return; const times=(r.times||[]).filter(Boolean).slice(0,4);
     for(let d=0; d<REM_DAYS; d++){ const day=new Date(now.getFullYear(), now.getMonth(), now.getDate()+d); if(!(r.days||[]).includes(day.getDay())) continue; const D=remISO(day);
       if(r.until==='weight' && weightOn(D)!=null) continue;
-      times.forEach((t,s)=>{ const [h,m]=t.split(':').map(Number); const at=new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, 0); if(at.getTime() <= now.getTime()+30000) return; out.push({id:REM_BASE+i*100+d*4+s, at, r, D}); }); } });
+      times.forEach((t,s)=>{ const [h,m]=t.split(':').map(Number); const at=new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, 0); if(at.getTime() <= now.getTime()+30000) return; out.push({id:REM_BASE+i*100+d*4+s, at, r, D, s}); }); } });
   return out.sort((a,b)=>a.at-b.at).slice(0,300); /* Android caps an app at ~500 alarms; keep the nearest 300 */ }
 let REM_RUN=null, REM_AGAIN=false, remChanReady=false;
 function remSync(){ if(REM_RUN){ REM_AGAIN=true; return REM_RUN; } REM_RUN=(async()=>{ try{ do{ REM_AGAIN=false; await remSyncOnce(); }while(REM_AGAIN); }catch(e){ console.warn('rem', e); } finally{ REM_RUN=null; } })(); return REM_RUN; }
@@ -1550,7 +1554,7 @@ async function remSyncOnce(){
   if(weightOn(todayISO())!=null && L.getDeliveredNotifications){ try{ const items=remData().items; const del=((await L.getDeliveredNotifications()).notifications||[]).filter(n=>{ const k=+n.id-REM_BASE; if(k<0 || k>=4000) return false; const r=items[Math.floor(k/100)]; return r && r.until==='weight'; }); if(del.length) await L.removeDeliveredNotifications({notifications:del}); }catch(e){} }
   if(perm.display!=='granted') return;
   const slots=remSlots(); if(!slots.length) return;
-  await L.schedule({notifications:slots.map(x=>({id:x.id, title:x.r.title||'Reminder', body:'', channelId:'reminders', schedule:{at:x.at, allowWhileIdle:true}, extra:{rem:x.r.id, date:x.D}}))});
+  await L.schedule({notifications:slots.map(x=>{ const b=remBody(x.r, x.s); return {id:x.id, title:x.r.title||'Reminder', body:b, largeBody:b||undefined, channelId:'reminders', schedule:{at:x.at, allowWhileIdle:true}, extra:{rem:x.r.id, date:x.D}}; })});
 }
 function remNext(r){ const s=remSlots().filter(x=>x.r.id===r.id)[0]; if(!s) return null; const D=s.D, t=s.at.toTimeString().slice(0,5); const tm=remISO(new Date(Date.now()+864e5)); return (D===todayISO()?'today ':D===tm?'tomorrow ':new Date(D+'T00:00').toLocaleDateString('en-GB',{weekday:'short'})+' ')+t; }
 function remDaysTxt(days){ const k=[...(days||[])].sort().join(''); if(k==='0123456') return 'Every day'; if(k==='12345') return 'Weekdays'; if(k==='06') return 'Weekends'; if(!k) return 'No days'; return [1,2,3,4,5,6,0].filter(d=>days.includes(d)).map(d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(' '); }
@@ -1570,7 +1574,7 @@ async function pageReminders(B,T,A){
   $$('#pageBody [data-ri]').forEach(el=>el.onclick=e=>{ if(e.target.closest('[data-sw]')) return; remEdit(+el.dataset.ri, B,T,A); });
   $$('#pageBody [data-sw]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const dd=remData(); const r=dd.items[+b.dataset.sw]; r.on=!r.on; buzz('buzz'); remSave(dd); toast(r.on?`${r.title}: on`:`${r.title}: off`); setTimeout(()=>pageReminders(B,T,A), 150); });
   const al=$('#remAllow'); if(al) al.onclick=async()=>{ try{ const r=await LN().requestPermissions(); if(r.display==='granted'){ toast('Notifications on'); await remSync(); } else toast('Still off: allow it in the phone Settings › Apps › IRON › Notifications'); }catch(e){} pageReminders(B,T,A); };
-  const ts=$('#remTest'); if(ts) ts.onclick=async()=>{ try{ await remSync(); const r=d.items.find(x=>x.on)||d.items[0]||{title:'Reminder',id:'test'}; await LN().schedule({notifications:[{id:REM_BASE+3999, title:r.title||'Reminder', body:'', channelId:'reminders', schedule:{at:new Date(Date.now()+5000), allowWhileIdle:true}, extra:{rem:r.id, test:true}}]}); toast('Coming in 5 seconds. Lock the phone to see it.'); }catch(e){ toast('Could not schedule: '+(e.message||e)); } };
+  const ts=$('#remTest'); if(ts) ts.onclick=async()=>{ try{ await remSync(); const r=d.items.find(x=>x.on)||d.items[0]||{title:'Reminder',id:'test'}; const tb=remBody(r,0); await LN().schedule({notifications:[{id:REM_BASE+3999, title:r.title||'Reminder', body:tb, largeBody:tb||undefined, channelId:'reminders', schedule:{at:new Date(Date.now()+5000), allowWhileIdle:true}, extra:{rem:r.id, test:true}}]}); toast('Coming in 5 seconds. Lock the phone to see it.'); }catch(e){ toast('Could not schedule: '+(e.message||e)); } };
 }
 function remEdit(i, B,T,A){
   const d=remData(); const isNew=i==null; const r=isNew?{id:uid(), title:'', times:['09:00'], days:[0,1,2,3,4,5,6], until:'', on:true}:JSON.parse(JSON.stringify(d.items[i]));
@@ -1578,12 +1582,13 @@ function remEdit(i, B,T,A){
   modal(isNew?'New reminder':'Edit reminder', `<div class="form">
     <label>What<input id="reTitle" autocapitalize="sentences" placeholder="e.g. Weight measurement" value="${esc(r.title||'')}"></label>
     <div class="row"><label>At<input id="reT0" type="time" value="${esc(tm[0]||'')}"></label><label>Again at<input id="reT1" type="time" value="${esc(tm[1]||'')}"></label><label>And at<input id="reT2" type="time" value="${esc(tm[2]||'')}"></label></div>
+    <label>Notification text<textarea id="reBody" style="min-height:70px" placeholder="Two lines under the title, e.g. what to do and why">${esc(r.body!=null&&r.body!==''?r.body:(r.id==='weight'?REM_WEIGHT_BODY:''))}</textarea></label>
     <label>Days<div class="daychips" id="reDays">${[1,2,3,4,5,6,0].map(k=>`<button type="button" data-d="${k}" class="${(r.days||[]).includes(k)?'on':''}">${REM_DAYN[k]}</button>`).join('')}</div></label>
     <label class="remchk"><input type="checkbox" id="reUntil" ${r.until==='weight'?'checked':''}> Stop for the day once today's weight is logged</label>
   </div>`, [...(isNew?[]:[{t:'Delete',red:true,fn:()=>{ if(!confirm('Delete this reminder?')) return 'keep'; const dd=remData(); dd.items.splice(i,1); remSave(dd); setTimeout(()=>pageReminders(B,T,A),50); }}]),{t:'Cancel'},{t:'Save',gold:true,fn:()=>{
     const title=$('#reTitle').value.trim(); const times=[$('#reT0').value,$('#reT1').value,$('#reT2').value].filter(Boolean); const days=$$('#reDays button.on').map(b=>+b.dataset.d);
     if(!title){ toast('Give it a name'); return 'keep'; } if(!times.length){ toast('Pick a time'); return 'keep'; } if(!days.length){ toast('Pick at least one day'); return 'keep'; }
-    times.sort(); r.title=title; r.times=[...new Set(times)]; r.days=days; r.until=$('#reUntil').checked?'weight':''; const dd=remData(); if(isNew){ r.on=true; dd.items.push(r); } else dd.items[i]=r; remSave(dd); toast('Saved'); setTimeout(()=>pageReminders(B,T,A),50); }}], {top:true}); /* top: the Android webview does not shrink for the keyboard */
+    times.sort(); r.title=title; r.times=[...new Set(times)]; r.days=days; r.until=$('#reUntil').checked?'weight':''; r.body=$('#reBody').value.trim(); const dd=remData(); if(isNew){ r.on=true; dd.items.push(r); } else dd.items[i]=r; remSave(dd); toast('Saved'); setTimeout(()=>pageReminders(B,T,A),50); }}], {top:true}); /* top: the Android webview does not shrink for the keyboard */
   $$('#reDays button').forEach(b=>b.onclick=e=>{ e.preventDefault(); b.classList.toggle('on'); });
 }
 function weighQuick(){ /* the tap on "Weight measurement": a one-field sheet that writes TODAY's weight, whatever day the app was showing */

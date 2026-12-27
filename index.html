@@ -568,6 +568,7 @@ html.web .chatscroll > .chatstat{position:sticky;top:0;z-index:6;background:var(
 
 /* ===== v11.2 GLASS skin (html.glass; Settings > Look > Classic turns it off). From the reel: hierarchy, 8-pt grid, type scale, full-bleed hero, layered glass, ambient light ===== */
 .ghero{display:none}
+html.glass.web .chatscroll > .chatstat{background:rgba(9,11,15,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom-color:rgba(255,255,255,.06)}
 html.glass{background:#07090D;--glass:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.03));--gbd:rgba(255,255,255,.085);--gsh:0 8px 24px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.07);--amb:radial-gradient(110% 55% at 12% -8%,rgba(242,193,78,.20),rgba(242,193,78,0) 62%),radial-gradient(80% 45% at 108% 28%,rgba(107,166,255,.13),rgba(107,166,255,0) 62%),radial-gradient(90% 50% at 50% 112%,rgba(61,220,151,.08),rgba(61,220,151,0) 62%),linear-gradient(180deg,#0D1016,#07090D 62%);--r:16px}
 html.glass body{background:transparent}
 html.glass body::before{content:'';position:fixed;inset:-6%;z-index:-1;background:var(--amb);pointer-events:none;animation:ambdrift 26s ease-in-out infinite alternate;will-change:transform}
@@ -575,7 +576,7 @@ html.glass body::before{content:'';position:fixed;inset:-6%;z-index:-1;backgroun
 @media (prefers-reduced-motion:reduce){html.glass body::before{animation:none}}
 html.glass header.top{background:linear-gradient(rgba(9,11,15,.72),rgba(9,11,15,.38));-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom:1px solid rgba(255,255,255,.05)}
 html.glass .brand{white-space:nowrap;font-size:18px}
-html.glass #statusTxt{display:none}
+html.glass .status.ok #statusTxt{display:none}
 html.glass .status .dot{width:9px;height:9px;box-shadow:0 0 10px currentColor}
 html.glass .status.ok .dot{color:var(--green)} html.glass .status.off .dot{color:var(--red)} html.glass .status.busy .dot{color:var(--gold)}
 html.glass .panetabs button{background:rgba(255,255,255,.04);border-color:var(--gbd)}
@@ -583,8 +584,8 @@ html.glass .panetabs button.on{background:rgba(242,193,78,.12);box-shadow:0 0 18
 html.glass .page{background-color:#07090D;background-image:var(--amb)}
 html.glass .page .bar{background:rgba(9,11,15,.62);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-bottom-color:rgba(255,255,255,.06)}
 html.glass .sheet{background:rgba(18,21,27,.82);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);border-right-color:var(--gbd)}
-html.glass .modal .box{background:rgba(20,23,29,.90);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);border-color:var(--gbd);box-shadow:0 -20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
-html.glass .pad{background:rgba(20,23,29,.92);-webkit-backdrop-filter:blur(24px) saturate(150%);backdrop-filter:blur(24px) saturate(150%);border-top-color:var(--gbd)}
+html.glass .modal .box{background:#15181E;border-color:var(--gbd);box-shadow:0 -20px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08)}
+html.glass .pad{background:#15181E;border-top-color:var(--gbd)}
 html.glass .chatbar{background:rgba(9,11,15,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-top-color:rgba(255,255,255,.06)}
 html.glass .rest{background:rgba(28,33,40,.85);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 24px rgba(242,193,78,.18)}
 html.glass .ex,html.glass .list .item,html.glass .kv .tile,html.glass .chartbox,html.glass .menu button,html.glass .vcount .c,html.glass .vblock,html.glass .jentry,html.glass .dcard,html.glass .weigh,html.glass .vplay{background:var(--glass);border-color:var(--gbd);box-shadow:var(--gsh)}
@@ -623,8 +624,14 @@ html.glass .page .body .ghero{margin-top:0}
 .ghero .gb.pro i{background:linear-gradient(90deg,#2aa877,var(--green));box-shadow:0 0 14px rgba(61,220,151,.5)}
 .ghero .gs{display:flex;gap:16px;flex-wrap:wrap;font-size:15px;color:var(--muted)}
 .ghero .gs b{color:var(--text);font-weight:600}
-html.glass .daymeta>span:not(.past):not(.clock):not(.chiprow){display:none}
-html.glass .daymeta{padding-bottom:4px}
+
+html.glass .daymeta.wk>span:not(.past):not(.clock):not(.chiprow){display:none}
+html.glass .ghero.row{padding:10px var(--pad) 12px;margin-bottom:12px}
+.ghero.row .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.ghero.row .gn{display:inline;font-size:36px;line-height:1;margin:0 0 0 8px;vertical-align:-4px}
+.ghero.row .gn small{font-size:20px;margin-left:2px}
+.ghero.row .gs{gap:12px;font-size:14px;flex-wrap:nowrap;white-space:nowrap}
+.ghero.row .gb{margin:0}
 </style>
 </head>
 <body>
@@ -1741,8 +1748,8 @@ function render(){
   const deload=!!state.settings.deload[weekStartISO(D)];
   let html = `
   <div class="dayhead"><label class="daypick"><h1 class="dayname" id="dayName">${esc(day.name)}</h1><span class="caret" aria-hidden="true"></span><select id="daySel" aria-label="Choose the workout for this day">${days.map(d=>`<option value="${d.key}" ${d.key===day.key?'selected':''}>${esc(d.name)}</option>`).join('')}<option value="__rest">Rest day</option></select></label></div>
-  <div class="daymeta">${today?'':`<span class="past">${dLabel}</span>`}${deload?'<span class="past">deload week</span>':''}<span><b>${planSlots.length}</b> exercises</span><span><b>${planSlots.reduce((a,s)=>a+plannedSets(s),0)}</b> planned</span><span><b>${ds.length}</b> logged</span>${ds.length?`<span><b>${ton.toLocaleString()}</b> tonnage</span>`:''}${span?`<span class="clock" id="clock">${fmtDur(((liveSess?Date.now():span.last)-span.start)/1000)}${span.warm?'<small style="color:var(--muted)"> incl. warm-up</small>':''}</span>`:''}${today?`<span class="chiprow">${span?'':`<button class="recchip" id="startSess2">▶ start session</button>`}<button class="recchip ${answered?'on':''}" id="recBtn">${answered?'recovery ✓':'recovery?'}</button></span>`:''}</div>
-  ${(()=>{ const pl=planSlots.reduce((a,s)=>a+plannedSets(s),0); const dn=setsN(ds); const pct=pl?Math.min(100,Math.round(dn/pl*100)):0; const prs=ds.filter(s=>s.is_pr).length; return `<div class="ghero"><div class="gk">${today?'Today':short} · sets</div><div class="gn">${fmtN(dn)}<small>/ ${pl}</small></div><div class="gb"><i style="width:${pct}%"></i></div><div class="gs"><span><b>${planSlots.length}</b> exercises</span>${ton?`<span><b>${ton.toLocaleString()}</b> tonnage</span>`:''}${prs?`<span><b style="color:var(--gold)">${prs}</b> PR${prs>1?'s':''}</span>`:''}${pl&&dn>=pl?'<span style="color:var(--green)">plan done ✓</span>':''}</div></div>`; })()}
+  <div class="daymeta wk">${today?'':`<span class="past">${dLabel}</span>`}${deload?'<span class="past">deload week</span>':''}<span><b>${planSlots.length}</b> exercises</span><span><b>${planSlots.reduce((a,s)=>a+plannedSets(s),0)}</b> planned</span><span><b>${ds.length}</b> logged</span>${ds.length?`<span><b>${ton.toLocaleString()}</b> tonnage</span>`:''}${span?`<span class="clock" id="clock">${fmtDur(((liveSess?Date.now():span.last)-span.start)/1000)}${span.warm?'<small style="color:var(--muted)"> incl. warm-up</small>':''}</span>`:''}${today?`<span class="chiprow">${span?'':`<button class="recchip" id="startSess2">▶ start session</button>`}<button class="recchip ${answered?'on':''}" id="recBtn">${answered?'recovery ✓':'recovery?'}</button></span>`:''}</div>
+  ${(()=>{ const pl=planSlots.reduce((a,s)=>a+plannedSets(s),0); const dn=setsN(ds); const pct=pl?Math.min(100,Math.round(dn/pl*100)):0; const prs=ds.filter(s=>s.is_pr).length; return `<div class="ghero row"><div class="top"><div><span class="gk">${today?'Today':short} · sets</span> <span class="gn">${fmtN(dn)}<small>/${pl}</small></span></div><div class="gs"><span><b>${planSlots.length}</b> ex</span>${ton?`<span><b>${ton.toLocaleString()}</b> ton</span>`:''}${prs?`<span><b style="color:var(--gold)">${prs}</b> PR</span>`:''}${pl&&dn>=pl?'<span style="color:var(--green)">done ✓</span>':''}</div></div><div class="gb"><i style="width:${pct}%"></i></div></div>`; })()}
   ${metersRow(D)}
   <div class="datestrip" id="dateStrip">${dateStrip(D)}</div>
   ${healthLine(D)}

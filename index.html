@@ -1528,6 +1528,8 @@ const REM_BASE=5000, REM_DAYS=21, REM_DAYN=['S','M','T','W','T','F','S'];
 /* v11.0 (his ask #635: "maximize the use of the notification panel, if 3 lines can fit make it 3 lines"): title + a two-line body, full text when expanded */
 const REM_WEIGHT_BODY='Step on the scale now, before food or water. Tap here, type the number, done in ten seconds.';
 const REM_WEIGHT_BODY2='Still no weight logged today. Ten seconds: step on the scale, tap here, type it in.';
+/* v11.1 (his ask #636: "make weight measurement part stand out"): the title goes out in capitals behind an emoji, gold accent */
+function remTitle(r){ return (r.id==='weight' || r.until==='weight' ? '⚖️ ' : '⏰ ')+String(r.title||'Reminder').toUpperCase(); }
 function remBody(r, slot){ const b=(r.body!=null && r.body!=='') ? r.body : (r.id==='weight' ? REM_WEIGHT_BODY : ''); if(slot>0 && r.until==='weight') return (r.body2!=null && r.body2!=='') ? r.body2 : (r.id==='weight' || !b ? REM_WEIGHT_BODY2 : b); return b; }
 function remDefault(){ return {updated:0, items:[{id:'weight', title:'Weight measurement', times:['10:00','12:00'], days:[0,1,2,3,4,5,6], until:'weight', on:true}]}; }
 function remData(){ const d=LS.get('reminders', null); return (d && Array.isArray(d.items)) ? d : remDefault(); }
@@ -1554,7 +1556,7 @@ async function remSyncOnce(){
   if(weightOn(todayISO())!=null && L.getDeliveredNotifications){ try{ const items=remData().items; const del=((await L.getDeliveredNotifications()).notifications||[]).filter(n=>{ const k=+n.id-REM_BASE; if(k<0 || k>=4000) return false; const r=items[Math.floor(k/100)]; return r && r.until==='weight'; }); if(del.length) await L.removeDeliveredNotifications({notifications:del}); }catch(e){} }
   if(perm.display!=='granted') return;
   const slots=remSlots(); if(!slots.length) return;
-  await L.schedule({notifications:slots.map(x=>{ const b=remBody(x.r, x.s); return {id:x.id, title:x.r.title||'Reminder', body:b, largeBody:b||undefined, channelId:'reminders', schedule:{at:x.at, allowWhileIdle:true}, extra:{rem:x.r.id, date:x.D}}; })});
+  await L.schedule({notifications:slots.map(x=>{ const b=remBody(x.r, x.s); return {id:x.id, title:remTitle(x.r), body:b, largeBody:b||undefined, iconColor:'#F2C14E', channelId:'reminders', schedule:{at:x.at, allowWhileIdle:true}, extra:{rem:x.r.id, date:x.D}}; })});
 }
 function remNext(r){ const s=remSlots().filter(x=>x.r.id===r.id)[0]; if(!s) return null; const D=s.D, t=s.at.toTimeString().slice(0,5); const tm=remISO(new Date(Date.now()+864e5)); return (D===todayISO()?'today ':D===tm?'tomorrow ':new Date(D+'T00:00').toLocaleDateString('en-GB',{weekday:'short'})+' ')+t; }
 function remDaysTxt(days){ const k=[...(days||[])].sort().join(''); if(k==='0123456') return 'Every day'; if(k==='12345') return 'Weekdays'; if(k==='06') return 'Weekends'; if(!k) return 'No days'; return [1,2,3,4,5,6,0].filter(d=>days.includes(d)).map(d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(' '); }
@@ -1574,7 +1576,7 @@ async function pageReminders(B,T,A){
   $$('#pageBody [data-ri]').forEach(el=>el.onclick=e=>{ if(e.target.closest('[data-sw]')) return; remEdit(+el.dataset.ri, B,T,A); });
   $$('#pageBody [data-sw]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const dd=remData(); const r=dd.items[+b.dataset.sw]; r.on=!r.on; buzz('buzz'); remSave(dd); toast(r.on?`${r.title}: on`:`${r.title}: off`); setTimeout(()=>pageReminders(B,T,A), 150); });
   const al=$('#remAllow'); if(al) al.onclick=async()=>{ try{ const r=await LN().requestPermissions(); if(r.display==='granted'){ toast('Notifications on'); await remSync(); } else toast('Still off: allow it in the phone Settings › Apps › IRON › Notifications'); }catch(e){} pageReminders(B,T,A); };
-  const ts=$('#remTest'); if(ts) ts.onclick=async()=>{ try{ await remSync(); const r=d.items.find(x=>x.on)||d.items[0]||{title:'Reminder',id:'test'}; const tb=remBody(r,0); await LN().schedule({notifications:[{id:REM_BASE+3999, title:r.title||'Reminder', body:tb, largeBody:tb||undefined, channelId:'reminders', schedule:{at:new Date(Date.now()+5000), allowWhileIdle:true}, extra:{rem:r.id, test:true}}]}); toast('Coming in 5 seconds. Lock the phone to see it.'); }catch(e){ toast('Could not schedule: '+(e.message||e)); } };
+  const ts=$('#remTest'); if(ts) ts.onclick=async()=>{ try{ await remSync(); const r=d.items.find(x=>x.on)||d.items[0]||{title:'Reminder',id:'test'}; const tb=remBody(r,0); await LN().schedule({notifications:[{id:REM_BASE+3999, title:remTitle(r), body:tb, largeBody:tb||undefined, iconColor:'#F2C14E', channelId:'reminders', schedule:{at:new Date(Date.now()+5000), allowWhileIdle:true}, extra:{rem:r.id, test:true}}]}); toast('Coming in 5 seconds. Lock the phone to see it.'); }catch(e){ toast('Could not schedule: '+(e.message||e)); } };
 }
 function remEdit(i, B,T,A){
   const d=remData(); const isNew=i==null; const r=isNew?{id:uid(), title:'', times:['09:00'], days:[0,1,2,3,4,5,6], until:'', on:true}:JSON.parse(JSON.stringify(d.items[i]));

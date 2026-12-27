@@ -1536,7 +1536,7 @@ function remSlots(now){ /* every slot that should be pending right now: [{id, at
     for(let d=0; d<REM_DAYS; d++){ const day=new Date(now.getFullYear(), now.getMonth(), now.getDate()+d); if(!(r.days||[]).includes(day.getDay())) continue; const D=remISO(day);
       if(r.until==='weight' && weightOn(D)!=null) continue;
       times.forEach((t,s)=>{ const [h,m]=t.split(':').map(Number); const at=new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m, 0); if(at.getTime() <= now.getTime()+30000) return; out.push({id:REM_BASE+i*100+d*4+s, at, r, D}); }); } });
-  return out; }
+  return out.sort((a,b)=>a.at-b.at).slice(0,300); /* Android caps an app at ~500 alarms; keep the nearest 300 */ }
 let REM_RUN=null, REM_AGAIN=false, remChanReady=false;
 function remSync(){ if(REM_RUN){ REM_AGAIN=true; return REM_RUN; } REM_RUN=(async()=>{ try{ do{ REM_AGAIN=false; await remSyncOnce(); }while(REM_AGAIN); }catch(e){ console.warn('rem', e); } finally{ REM_RUN=null; } })(); return REM_RUN; }
 async function remSyncOnce(){
@@ -1546,6 +1546,8 @@ async function remSyncOnce(){
   if(!remChanReady && L.createChannel){ try{ await L.createChannel({id:'reminders', name:'Reminders', description:'Your daily reminders, like weight measurement', importance:4, visibility:1, vibration:true}); remChanReady=true; }catch(e){} }
   const pend=await L.getPending(); const mine=(pend.notifications||[]).filter(n=>+n.id>=REM_BASE && +n.id<REM_BASE+4000);
   if(mine.length) await L.cancel({notifications:mine.map(n=>({id:+n.id}))});
+  /* a weight logged after the 10:00 rang: clear it from the tray too, not only the pending 12:00 */
+  if(weightOn(todayISO())!=null && L.getDeliveredNotifications){ try{ const items=remData().items; const del=((await L.getDeliveredNotifications()).notifications||[]).filter(n=>{ const k=+n.id-REM_BASE; if(k<0 || k>=4000) return false; const r=items[Math.floor(k/100)]; return r && r.until==='weight'; }); if(del.length) await L.removeDeliveredNotifications({notifications:del}); }catch(e){} }
   if(perm.display!=='granted') return;
   const slots=remSlots(); if(!slots.length) return;
   await L.schedule({notifications:slots.map(x=>({id:x.id, title:x.r.title||'Reminder', body:'', channelId:'reminders', schedule:{at:x.at, allowWhileIdle:true}, extra:{rem:x.r.id, date:x.D}}))});
@@ -1554,7 +1556,7 @@ function remNext(r){ const s=remSlots().filter(x=>x.r.id===r.id)[0]; if(!s) retu
 function remDaysTxt(days){ const k=[...(days||[])].sort().join(''); if(k==='0123456') return 'Every day'; if(k==='12345') return 'Weekdays'; if(k==='06') return 'Weekends'; if(!k) return 'No days'; return [1,2,3,4,5,6,0].filter(d=>days.includes(d)).map(d=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d]).join(' '); }
 async function pageReminders(B,T,A){
   T.textContent='Reminders'; B.dataset.view='reminders'; A.textContent='+ New'; A.className='act'; A.onclick=()=>remEdit(null, B,T,A);
-  const d=remData(); const L=LN(); let perm='granted'; if(L){ try{ perm=(await L.checkPermissions()).display; }catch(e){} }
+  const d=remData(); const L=LN(); let perm='granted'; if(L){ try{ perm=(await L.checkPermissions()).display; }catch(e){} if(B.dataset.view!=='reminders') return; /* he left the page during the await */ }
   const onCount=d.items.filter(r=>r.on).length;
   const cards=d.items.map((r,i)=>{ const times=(r.times||[]).filter(Boolean); const w=r.until==='weight'?weightOn(todayISO()):null; const done=r.until==='weight' && w!=null; const nx=r.on?remNext(r):null;
     const sub=remDaysTxt(r.days)+(times.length>1?` · again at ${times.slice(1).join(', ')}`:'')+(r.until==='weight'?(times.length>1?' until today\'s weight is in':' · skipped once today\'s weight is in'):'');
@@ -1581,7 +1583,7 @@ function remEdit(i, B,T,A){
   </div>`, [...(isNew?[]:[{t:'Delete',red:true,fn:()=>{ if(!confirm('Delete this reminder?')) return 'keep'; const dd=remData(); dd.items.splice(i,1); remSave(dd); setTimeout(()=>pageReminders(B,T,A),50); }}]),{t:'Cancel'},{t:'Save',gold:true,fn:()=>{
     const title=$('#reTitle').value.trim(); const times=[$('#reT0').value,$('#reT1').value,$('#reT2').value].filter(Boolean); const days=$$('#reDays button.on').map(b=>+b.dataset.d);
     if(!title){ toast('Give it a name'); return 'keep'; } if(!times.length){ toast('Pick a time'); return 'keep'; } if(!days.length){ toast('Pick at least one day'); return 'keep'; }
-    times.sort(); r.title=title; r.times=[...new Set(times)]; r.days=days; r.until=$('#reUntil').checked?'weight':''; const dd=remData(); if(isNew){ r.on=true; dd.items.push(r); } else dd.items[i]=r; remSave(dd); toast('Saved'); setTimeout(()=>pageReminders(B,T,A),50); }}]);
+    times.sort(); r.title=title; r.times=[...new Set(times)]; r.days=days; r.until=$('#reUntil').checked?'weight':''; const dd=remData(); if(isNew){ r.on=true; dd.items.push(r); } else dd.items[i]=r; remSave(dd); toast('Saved'); setTimeout(()=>pageReminders(B,T,A),50); }}], {top:true}); /* top: the Android webview does not shrink for the keyboard */
   $$('#reDays button').forEach(b=>b.onclick=e=>{ e.preventDefault(); b.classList.toggle('on'); });
 }
 function weighQuick(){ /* the tap on "Weight measurement": a one-field sheet that writes TODAY's weight, whatever day the app was showing */
@@ -1589,7 +1591,7 @@ function weighQuick(){ /* the tap on "Weight measurement": a one-field sheet tha
   modal('Weight measurement', `<div class="weighq"><div class="d">${new Date(D+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}</div><div class="form"><input id="wqIn" class="bigin" type="number" inputmode="decimal" step="0.1" placeholder="${last?last.weight:'62.0'}" value="${cur!=null?cur:''}"></div><div class="last">${last?`Last: ${last.weight} kg on ${new Date(last.date+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'})}`:''}</div></div>`,
     [{t:'Later'},{t:'Save',gold:true,fn:()=>{ const v=$('#wqIn').value; const w=v===''?null:+v; if(w==null || !(w>20 && w<300)){ toast('Enter your weight in kg'); return 'keep'; }
       const prev=bodyOn(D)||{}; const row={date:D, weight:w, waist_above:prev.waist_above??null, waist_at:prev.waist_at??null}; const i=state.body.findIndex(b=>b.date===D); if(i>=0) state.body[i]={...state.body[i],...row}; else state.body.unshift(row); persist(); enqueue({t:'body.upsert', row}); buzz('double'); toast(`${w} kg saved. Reminders off for today.`); remSync();
-      const B=$('#pageBody'); if(B && B.dataset.view==='reminders') pageReminders(B,$('#pageTitle'),$('#pageAct')); }}]);
+      const B=$('#pageBody'); if(B && B.dataset.view==='reminders') pageReminders(B,$('#pageTitle'),$('#pageAct')); }}], {top:true});
   setTimeout(()=>{ const el=$('#wqIn'); if(el) el.focus(); }, 250);
 }
 function remTapped(n){ const ex=(n && n.extra)||{}; if(!ex.rem) return; const r=remData().items.find(x=>x.id===ex.rem); if((r && r.until==='weight') || ex.rem==='weight') weighQuick(); else openPage('reminders'); }

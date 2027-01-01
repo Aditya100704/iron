@@ -59,7 +59,7 @@ html,body{height:100%;overflow:hidden}
 body{box-sizing:border-box}
 #app{display:flex;flex-direction:column;height:100%;min-height:0}
 header.top{flex:none}
-#pager{flex:1;min-height:0;overflow:hidden;position:relative}
+#pager{flex:1;min-height:0;overflow:hidden;overflow:clip;position:relative} /* v11.4: clip = cannot be scrolled sideways by focus/scrollIntoView */
 #pager .track{display:flex;width:300%;height:100%;transform:translateX(-33.3333%);transition:transform .28s cubic-bezier(.2,.8,.2,1);will-change:transform}
 #pager .track.drag{transition:none}
 #pager .pane{width:33.3333%;height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative;display:flex;flex-direction:column}
@@ -130,7 +130,7 @@ header.top{flex:none}
 .setrow .rir.set{color:var(--text)}
 .setrow .more{color:var(--dim);font-size:18px;text-align:center}
 .setrow.ghost .val,.setrow.ghost .rir{border-style:dashed;color:var(--dim)}
-.setrow .rest{position:absolute;left:-2px;top:-9px;font-size:9px;color:var(--dim);font-family:var(--mono);background:var(--surface);padding:0 3px;border-radius:4px}
+.setrow .rgap{position:absolute;left:-2px;top:-15px;font-size:9px;line-height:13px;white-space:nowrap;color:var(--muted);font-family:var(--mono);background:var(--surface);padding:0 4px;border-radius:4px;z-index:1;pointer-events:none} /* v11.4: own class; .rest is the floating timer and its fixed/flex/bottom rules crushed this label */
 .prflag{font-size:10px;letter-spacing:.14em;color:var(--gold-ink);background:var(--gold);border-radius:5px;padding:1px 5px;font-weight:600;margin-left:6px;vertical-align:middle}
 .addset{display:flex;gap:8px;padding:10px 12px 12px;align-items:center}
 .addset button.add{flex:1;height:48px;border-radius:11px;background:var(--raised);border:1px solid var(--line2);font-weight:600;font-size:15px;color:var(--text);display:flex;align-items:center;justify-content:center;gap:8px}
@@ -597,7 +597,7 @@ html.glass .vplay{border-color:rgba(242,193,78,.45)}
 html.glass .vblock.belief{background:linear-gradient(180deg,rgba(242,193,78,.13),rgba(242,193,78,.04));border-color:rgba(242,193,78,.30);box-shadow:var(--gsh),0 0 40px rgba(242,193,78,.08)}
 html.glass .coachcard{background:linear-gradient(180deg,rgba(242,193,78,.14),rgba(255,255,255,.03));border-color:rgba(242,193,78,.32);border-radius:18px;box-shadow:var(--gsh)}
 html.glass .setrow .val,html.glass .setrow .rir,html.glass .last .chip,html.glass .prescribe .plan{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.07)}
-html.glass .setrow .rest{background:#151920}
+html.glass .setrow .rgap{background:#151920}
 html.glass .addset button.add{background:rgba(255,255,255,.06);border-color:var(--gbd)}
 html.glass .addset .unit,html.glass .iconbtn{background:rgba(255,255,255,.04)}
 html.glass .segs button{background:rgba(255,255,255,.05);border-color:var(--gbd)}
@@ -1775,7 +1775,7 @@ function render(){
       ${slot.logged?'':`<div class="prescribe"><button class="plan" data-sets="${esc(slot.key)}" title="Adjust planned sets"><b>${planned}</b> × ${esc(slot.reps||'8-12')}</button>${volAdj(slot.key)?`<span class="over">${volAdj(slot.key)>0?'+':''}${volAdj(slot.key)} auto</span>`:''}${slot.recCut?'<span class="over" style="color:var(--red)">−1 · not recovered</span>':''}${over?`<span class="over">+${over} over plan</span>`:''}${prevOver&&!mine.length?`<button class="suggest" data-trim="${esc(slot.key)}">−${prevOver} set suggested</button>`:''}${plat?`<button class="plat" data-plat="${esc(slot.key)}">plateau · 3 sessions flat</button>`:''}${slot.note?`<span class="note">${esc(slot.note)}</span>`:''}</div>`}
       <div class="last">${topWeights(best).length?`<span class="chip top3" title="Most reps at your 3 heaviest weights">top: ${topWeights(best).map(twLabel).join(' · ')}</span>`:'<span class="chip">no history</span>'}${last.map(l=>`<span class="chip" title="${l.date}">${l.date.slice(5)}: ${l.sets.map(s=>fmtW(s.weight)+'×'+s.reps).join(' · ')}</span>`).join('')}</div>
       <div class="sets">
-        ${mine.map((s,k)=>`<div class="setrow ${s.is_pr?'pr':''} ${lowConf(s.reps,s.rir)?'lc':''}" data-setid="${s.id}"><div class="n">${k+1}</div><div class="val">${fmtW(s.weight)}<small>${s.unit}</small>${s.rest_s?`<span class="rest">${fmtDur(s.rest_s)} rest</span>`:''}</div><div class="val">${s.reps}${sideOf(s.comment)?`<small class="sd">${sideOf(s.comment)}</small>`:''}${partialsOf(s.comment)?`<small class="pp">+${partialsOf(s.comment)}p</small>`:''}${ssMap[s.id]?'<span class="ss" title="superset">⇄</span>':''}${s.rir==null && isHard(s)?'<span class="ss hardtag">hard</span>':''}${s.is_pr?'<span class="prflag">PR</span>':''}</div><div class="rir ${s.rir!=null||s.rpe!=null?'set':''}">${s.rir!=null?'RIR '+s.rir:(s.rpe!=null?'RPE '+s.rpe:'—')}</div><div class="more">${s.note?'✎':'›'}</div></div>`).join('')}
+        ${mine.map((s,k)=>`<div class="setrow ${s.is_pr?'pr':''} ${lowConf(s.reps,s.rir)?'lc':''}" data-setid="${s.id}"><div class="n">${k+1}</div><div class="val">${fmtW(s.weight)}<small>${s.unit}</small>${s.rest_s?`<span class="rgap">${fmtDur(s.rest_s)} rest</span>`:''}</div><div class="val">${s.reps}${sideOf(s.comment)?`<small class="sd">${sideOf(s.comment)}</small>`:''}${partialsOf(s.comment)?`<small class="pp">+${partialsOf(s.comment)}p</small>`:''}${ssMap[s.id]?'<span class="ss" title="superset">⇄</span>':''}${s.rir==null && isHard(s) && !s.is_pr?'<span class="ss hardtag">hard</span>':''}${s.is_pr?'<span class="prflag">PR</span>':''}</div><div class="rir ${s.rir!=null||s.rpe!=null?'set':''}">${s.rir!=null?'RIR '+s.rir:(s.rpe!=null?'RPE '+s.rpe:'—')}</div><div class="more">${s.note?'✎':'›'}</div></div>`).join('')}
         ${!slot.logged && mine.length<planned?(()=>{ const lm=mine[mine.length-1]; const gw=lm?fmtW(lm.weight):(ts?fmtW(ts.w):'—'); const gr=lm?lm.reps:(ts?ts.r:'—'); const tag=lm?'next':(ts?'target':'—'); const cls=(!lm&&ts)?'tgt':''; return `<div class="setrow ghost"><div class="n">${mine.length+1}</div><div class="val ${cls}">${gw}</div><div class="val ${cls}">${gr}</div><div class="rir">${tag}</div><div></div></div>`; })():''}
       </div>
       <div class="addset"><button class="add" data-add="${esc(slot.key)}"><span class="plus">+</span> Log set ${mine.length+1}</button><button class="unit ${unit}" data-unit="${esc(name)}">${unit}</button></div>
@@ -2206,11 +2206,18 @@ const PANE_NAMES=['notes','workout','vision'];
 (function(){ const P=$('#pad'); if(!P) return; let t=null; const typing=el=>el && (el.tagName==='INPUT'||el.tagName==='TEXTAREA') && !el.readOnly; P.addEventListener('focusin', e=>{ if(typing(e.target)){ clearTimeout(t); P.classList.add('kb'); } }); P.addEventListener('focusout', ()=>{ clearTimeout(t); t=setTimeout(()=>{ if(!typing(document.activeElement) || !P.contains(document.activeElement)) P.classList.remove('kb'); }, 200); }); })();
 (function(){ const pw=$('#paneWork'); if(!pw) return; let t=null; pw.addEventListener('scroll', ()=>{ clearTimeout(t); t=setTimeout(()=>{ LS.set('workScroll', {d:todayISO(), y:pw.scrollTop}); }, 250); }, {passive:true}); })();
 function restoreWorkScroll(){ const v=LS.get('workScroll', null); const pw=$('#paneWork'); if(v && pw && v.d===todayISO()) pw.scrollTop=v.y; }
-function goPane(i, animate){ i=Math.max(0,Math.min(2,i)); if(PAGER.idx!==i){ const ae=document.activeElement; if(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) ae.blur(); } PAGER.idx=i; const t=$('#ptrack'); t.classList.toggle('drag', animate===false); t.style.transform=`translateX(${-i*33.3333}%)`; if(animate===false) requestAnimationFrame(()=>t.classList.remove('drag')); LS.set('pane', PANE_NAMES[i]); document.body.dataset.pane=i; $$('#paneTabs [data-pane]').forEach(b=>b.classList.toggle('on', +b.dataset.pane===i)); $('#chatFab').classList.toggle('hidden', i===0); if(i===0) renderNotesPane(); if(i===2) renderVisionPane(); }
+function pinPager(){ const p=$('#pager'); if(p && p.scrollLeft) p.scrollLeft=0; }
+$('#pager').addEventListener('scroll', pinPager, {passive:true}); /* v11.4: fallback where overflow:clip is missing */
+function goPane(i, animate){ i=Math.max(0,Math.min(2,i)); if(PAGER.idx!==i){ const ae=document.activeElement; if(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) ae.blur(); } PAGER.idx=i; pinPager(); const t=$('#ptrack'); t.classList.toggle('drag', animate===false); t.style.transform=`translateX(${-i*33.3333}%)`; if(animate===false) requestAnimationFrame(()=>t.classList.remove('drag')); LS.set('pane', PANE_NAMES[i]); document.body.dataset.pane=i; $$('#paneTabs [data-pane]').forEach(b=>b.classList.toggle('on', +b.dataset.pane===i)); $('#chatFab').classList.toggle('hidden', i===0); if(i===0) renderNotesPane(); if(i===2) renderVisionPane(); }
 (function(){ let sx=null, sy=null, mode=null, t0=0, lastX=0, lastT=0, W=()=>innerWidth, sheetW=()=>$('#sheet').offsetWidth||300;
   const track=()=>$('#ptrack'), sheet=()=>$('#sheet'), scrim=()=>$('#scrim');
   const busy=()=>$('#page').classList.contains('open') || $('#pad').classList.contains('open') || $('#modal').classList.contains('on') || $('#gal').classList.contains('on') || !!document.querySelector('#vswipe.on, #tview.on');
-  document.addEventListener('touchstart', e=>{ mode=null; if(!CFG.key || e.touches.length!==1 || busy()) return; if(e.target.closest('.datestrip, .last, .segs, .chips, .meters, .pin, select, input, textarea, .chatbar')) return; const t=e.touches[0]; sx=t.clientX; sy=t.clientY; t0=Date.now(); lastX=sx; lastT=t0; mode='pending'; }, {passive:true});
+  /* v11.4: a swipe that never gets its touchend (Android takes the touch for a scroll or a system gesture, a second finger lands, the app is switched) left the page pushed sideways. settle() puts it back on its pane. */
+  const settle=()=>{ const was=mode; mode=null; const tr=track(); pinPager(); if(was!=='pane' && was!=='drawer' && !tr.classList.contains('drag')) return;
+    tr.classList.remove('drag'); tr.style.transform=`translateX(${-PAGER.idx*33.3333}%)`; const sh=sheet(), sc=scrim(); sh.style.transition=''; sh.style.transform=''; sc.style.transition=''; sc.style.opacity=''; sc.style.pointerEvents=''; if(was==='pane' && !sh.classList.contains('open')) sc.classList.remove('on'); };
+  document.addEventListener('touchcancel', settle, {passive:true});
+  document.addEventListener('visibilitychange', settle);
+  document.addEventListener('touchstart', e=>{ settle(); if(!CFG.key || e.touches.length!==1 || busy()) return; if(e.target.closest('.datestrip, .last, .segs, .chips, .meters, .pin, select, input, textarea, .chatbar')) return; const t=e.touches[0]; sx=t.clientX; sy=t.clientY; t0=Date.now(); lastX=sx; lastT=t0; mode='pending'; }, {passive:true});
   document.addEventListener('touchmove', e=>{ if(!mode || mode==='off') return; const t=e.touches[0]; const dx=t.clientX-sx, dy=t.clientY-sy; lastX=t.clientX; lastT=Date.now();
     if(mode==='pending'){ if(Math.abs(dy)>10 && Math.abs(dy)>Math.abs(dx)){ mode='off'; return; } if(Math.abs(dx)<12) return; mode = sheet().classList.contains('open') ? 'drawer' : 'pane'; track().classList.add('drag'); sheet().style.transition='none'; scrim().style.transition='none'; }
     if(mode==='pane'){ const base = -PAGER.idx*W();
